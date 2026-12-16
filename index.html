@@ -148,6 +148,35 @@ details.xp[open]>summary{border-bottom:1px solid var(--rule)}
 .gantt .gbar b{position:absolute;top:0;bottom:0;background:var(--ink-4);border-radius:0 3px 3px 0}
 .gantt .gbar span{position:absolute;top:3px;font-size:11px;color:var(--paper);font-weight:600;white-space:nowrap}
 .gantt .gbar em{position:absolute;top:-7px;bottom:-7px;width:2px;background:var(--ochre)}
+
+/* tooltip */
+#tip{position:fixed;z-index:50;pointer-events:none;background:var(--ink);color:var(--paper);font:500 12px/1.4 Inter,system-ui,sans-serif;padding:7px 10px;border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.18);display:none;max-width:280px;white-space:pre-line}
+#tip b{font-family:var(--num);font-weight:600}
+svg .hit{fill:transparent;cursor:crosshair}svg .hit:hover{fill:rgba(0,0,0,.06)}
+[data-theme=dark] svg .hit:hover{fill:rgba(255,255,255,.08)}
+svg rect[data-tip]:hover,svg polygon[data-tip]:hover{opacity:.82}
+/* gantt extras */
+.gantt .gbar em::after{content:"today";position:absolute;top:-14px;left:4px;font:600 10px Inter;color:var(--ochre);letter-spacing:.06em;text-transform:uppercase;font-style:normal}
+.gantt .gbar span.out{color:var(--ink-2)}
+.gantt .lane .why{font-size:11.5px;color:var(--ink-3);margin-top:3px;white-space:normal;line-height:1.35}
+/* interactive tables */
+table.t.ix tbody tr[data-r]{cursor:pointer}
+table.t.ix tr.sec td{cursor:pointer;user-select:none}
+table.t.ix tr.sec td::before{content:"▾";display:inline-block;width:14px;color:var(--ink-3);transition:transform .15s}
+table.t.ix tr.sec.closed td::before{transform:rotate(-90deg)}
+table.t.ix tr.hidden{display:none}
+table.t.ix tr.xrow td{padding:10px 14px 14px;background:var(--paper-2);white-space:normal;position:static}
+table.t.ix tr.xrow .chart{max-width:720px}
+table.t.ix tr.open td{background:var(--ochre-wash)}
+table.t.ix tr.open td:first-child{box-shadow:inset 3px 0 0 var(--ochre)}
+table.t.ix td{border-bottom:1px solid var(--rule-2)}
+/* scenario controls */
+.scbox{display:flex;flex-wrap:wrap;gap:18px 28px;align-items:center;padding:14px 20px;margin-bottom:14px}
+.scbox .toggle{font-weight:500}
+.scbox .toggle .sm{display:block;font-weight:400}
+.scbox input[type=number],.scbox select{font:inherit;font-size:12.5px;padding:4px 8px;border:1px solid var(--rule);border-radius:4px;background:var(--card);color:var(--ink);width:120px}
+.scbox select{width:auto}
+.scbox .grp{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .flags{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px;padding-top:14px;border-top:1px solid var(--rule)}
 .flag{display:inline-flex;gap:6px;border:1px solid var(--rule);border-radius:3px;padding:4px 9px;font-size:11.5px;color:var(--ink-2);background:var(--card)}.flag b{color:var(--ochre)}
 footer{border-top:1px solid var(--rule);padding:18px 0 40px;font-size:11.5px;color:var(--ink-3);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:18px}
@@ -200,6 +229,7 @@ footer{border-top:1px solid var(--rule);padding:18px 0 40px;font-size:11.5px;col
       <button data-page="cash"><span class="n">03</span>Cashflow</button>
       <button data-page="vc"><span class="n">04</span>VC Investment</button>
       <button data-page="loans"><span class="n">05</span>Company Loans</button>
+      <button data-page="sc"><span class="n">06</span>Scenarios</button>
       <button data-page="health" class="ref">Data &amp; Method</button>
     </nav>
     <nav class="tabs sub" id="subtabs"></nav>
@@ -213,9 +243,11 @@ footer{border-top:1px solid var(--rule);padding:18px 0 40px;font-size:11.5px;col
   <section class="page" id="pg-cash"></section>
   <section class="page" id="pg-vc"></section>
   <section class="page" id="pg-loans"></section>
+    <section class="page" id="pg-sc"></section>
   <section class="page" id="pg-health"></section>
   <div class="flags" id="flags"></div>
-  <footer><span>ITCAN Group · Group Financials · live from Google Sheets</span><span id="footnote">Confidential · figures in AED unless stated</span></footer>
+  <div id="tip"></div>
+<footer><span>ITCAN Group · Group Financials · live from Google Sheets</span><span id="footnote">Confidential · figures in AED unless stated</span></footer>
 </main>
 
 <script>
@@ -334,7 +366,7 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","
 /* ================================================================
    FETCH LAYER
    ================================================================ */
-const STATE={tabs:{},health:{},charts:{},A:{},period:{mode:"ytd",idx:0},cur:"AED",year:2026,ui:{pnlEnt:"group",pnlView:"realistic",cashEnt:"group",cashView:"cockpit",loanYear:2026,varEnt:"group",varMetric:"sales",cvEnt:"group",cvBase:"hybrid",scLoanRepay:false,scPreVC:false}};
+const STATE={tabs:{},health:{},charts:{},A:{},period:{mode:"ytd",idx:0},cur:"AED",year:2026,ui:{pnlEnt:"group",pnlView:"realistic",cashEnt:"group",cashView:"cockpit",loanYear:2026,keyEnt:"group",sc:{ent:"group",noLoan:false,noLoanRepay:true,noVC:false,mtFull:false,loan27:false,vc27:false,noRepay27:false,loanAmt:0,loanMonth:0,vcAmt:0,vcMonth:0},varEnt:"group",varMetric:"sales",cvEnt:"group",cvBase:"hybrid",scLoanRepay:false,scPreVC:false}};
 function tabURL(key){const t=CONFIG.TABS[key];return`${t.base==="pnl"?CONFIG.PNL_BASE:CONFIG.CASH_BASE}?gid=${t.gid}&single=true&output=csv`;}
 async function fetchTab(key){
   const url=tabURL(key);const h={key,label:CONFIG.TABS[key].label,url,ok:false,rows:0,layout:"—",anchors:[],missing:[],err:null};
@@ -1106,7 +1138,7 @@ async function boot(){
   STATE.data[2026]={tabs:STATE.tabs,health:STATE.health,A:STATE.A,la:{...CONFIG.LAST_ACTUAL},laSource:STATE.laSource};
   headerLabels();const ft=new Date().toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});document.getElementById("lastfetch").textContent=ft;document.getElementById("footnote").textContent="Confidential · figures in AED unless stated · sheets fetched "+ft;
   const fails=Object.values(STATE.health).filter(h=>!h.ok);if(fails.length){const eb=document.getElementById("errbar");eb.style.display="block";eb.innerHTML=`⚠ ${fails.length} of ${keys.length} tabs didn't load cleanly (${fails.map(f=>esc(f.label)).join("; ")}). Detail on the Data &amp; Method page.`;}
-  const R=[["key",renderKey],["pnl",renderPnlPage],["cash",renderCashPage],["vc",renderVC],["loans",renderLoans],["health",renderHealth]];
+  const R=[["key",renderKey],["pnl",renderPnlPage],["cash",renderCashPage],["vc",renderVC],["loans",renderLoans],["sc",renderScenarios],["health",renderHealth]];initTip();initTables();
   STATE.renderers=R;initCurrency();initNav();renderControls();renderFlags();R.forEach(([n,f])=>{try{f();}catch(e){console.error(n,e);}});
   document.getElementById("loader").style.display="none";
   try{const y=parseInt(localStorage.getItem("itcan-year"),10);if(y&&y!==STATE.year&&CONFIG.YEARS[y])setYear(y);}catch(e){}}
@@ -1175,7 +1207,7 @@ function renderPnlPage(){
       ${entTbl}</div>
     <p class="eb" style="margin-top:22px">Every tracked line · actual (black) vs ${bl} (dashed) · ${W.label}</p>
     <div class="g4" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">${multi}</div>
-    <div class="sec"><details class="xp" open><summary><span>Full P&amp;L · live tab<span class="eb">booked Jan–${MONTHS_S[la]} in black · sheet forecast in grey · ${curLabel()}</span></span></summary><div class="twrap">${fullTable(tabKey,"pnl")}</div></details></div>`+
+    <div class="sec"><details class="xp"><summary><span>Full P&amp;L · live tab<span class="eb">booked Jan–${MONTHS_S[la]} in black · sheet forecast in grey · ${curLabel()}</span></span></summary><div class="twrap">${fullTable(tabKey,"pnl")}</div></details></div>`+
     attention(insightsVariance(rows,ent,scen).concat(insightsEntityPnl(ent,ENT_LABEL[ent])),4);}
 
 /* ================================================================
@@ -1195,7 +1227,7 @@ function renderCashCockpitC2(el,ent){
     stripHTML([[`Cash · end ${MONTHS_S[W.toA]}`,`<span class="${signCls(cash)}">${bigM(cash)}</span>`,dl(cash-base.closing[W.toA],true,fK,ent==="moon"?" vs no-funding":" vs plan")],["Operating burn",`<span class="${signCls(B.opBurn)}">${bigM(B.opBurn)}</span>`,"",`per month · incl. ${FL} ${money(B.netBurn)}`],["Runway",B.cashOut!=null?`<span class="neg">${B.monthsLeft} mo</span>`:"Beyond Dec","",B.cashOut!=null?`cash runs out ${B.cashOutLabel}`:`year-end ${fK(B.yearEnd)} on the forecast`],["Inflow coverage",pct(B.cover),"",B.cover>=1?"self-funding":"operating in ÷ operating out"],[`Financing · ${W.label}`,`+${fK(B.finInSum)}`,"",`${FL} in · ${fK(B.repaySum)} repaid`]])+
     `<div class="cd"><p class="eb">Closing balance with the plan behind it · inflows up, outflows down · ${Y}</p>${svgCashBand({closing:closing.display,planLo:ent==="moon"?LOCKED.cash.noFunding.moon.closing:base.closing,planHi:ent==="moon"?LOCKED.cash.acceleration.moon.closing:null,inflow:inflow?inflow.display:null,outflow:outflow?outflow.display:null,la,band:[W.from,W.toA],labels:[`top: black = booked · dashed = Finance forecast · ${ent==="moon"?"corridor = no-funding → acceleration":"thick grey = realistic plan"} · dotted = zero`,"bottom: green = inflows · red = outflows · faded = forecast · shaded = period"]})}</div>
     <div class="sec">${hybrid}</div>
-    <details class="xp" open><summary><span>Full cashflow · live tab<span class="eb">booked Jan–${MONTHS_S[la]} in black · Finance forecast in grey · ${curLabel()}</span></span></summary><div class="twrap">${fullTable(tabKey,"cash")}</div></details>`+
+    <details class="xp"><summary><span>Full cashflow · live tab<span class="eb">booked Jan–${MONTHS_S[la]} in black · Finance forecast in grey · ${curLabel()}</span></span></summary><div class="twrap">${fullTable(tabKey,"cash")}</div></details>`+
     attention(insightsEntityCash(ent,ENT_LABEL[ent]),4);}
 function renderCashPage(){const el=document.getElementById("pg-cash");const ent=STATE.ui.cashEnt,view=STATE.ui.cashView;
   if(!planOnly()&&view==="cockpit"){const A=STATE.A[ENT_CASH_TAB[ent]];if(A&&A.closing){renderCashCockpitC2(el,ent);return;}}
@@ -1229,6 +1261,325 @@ function renderLoans(){
     `</div><div class="sec"><p class="eb">Schedules</p>${sched}
     <details class="xp"><summary><span>Closed facilities · history<span class="eb">${closed.length} loans · ${fK(closed.reduce((s,f)=>s+f.principal,0))} borrowed · ${fK(closed.reduce((s,f)=>s+f.totalInterest,0))} interest paid</span></span></summary><div class="twrap"><table class="t dense"><thead><tr><th>Facility</th><th>Principal</th><th>Interest paid</th><th>Fees</th><th>All-in cost</th><th>Start</th><th>Closed</th><th class="l">Note</th></tr></thead><tbody>${closed.map(f=>`<tr><td><span class="dot" style="background:${lcol(f.lender)}"></span>${esc(f.name)}</td><td>${moneyPlain(f.principal)}</td><td>${moneyPlain(f.totalInterest)}</td><td>${moneyPlain(f.fees)}</td><td>${pct((f.totalInterest+f.fees)/f.principal,1)}</td><td>${fmtD(f.start)}</td><td>${fmtD(f.end)}</td><td class="l" style="white-space:normal">${esc(f.note||"")}</td></tr>`).join("")}</tbody></table></div></details>
     <div class="note" style="margin-top:14px"><b>How to read this page.</b> Schedules are copied from the loan workbook and embedded. Outstanding = principal still owed after the last instalment that has fallen due. FlapKap is receivables finance: 750,000 advanced, 820,878 repaid over six cheques; the 70,878 difference is treated as interest. Mashreq's sheet notes "ITCAN stops paying" from April 2026 — kept in the totals until confirmed. When a facility changes, send the updated workbook and the page is re-embedded.</div></div>`;}
+
+
+/* ================================================================
+   ROUND 3 — tooltips · interactive tables · key metrics by entity ·
+   2027 plan pages in the 2026 design · loans fixes · scenarios page
+   (function declarations below override the earlier ones)
+   ================================================================ */
+
+/* ---------- global hover tooltip ---------- */
+function initTip(){const tip=document.getElementById("tip");if(!tip||tip._on)return;tip._on=true;
+  const move=e=>{const r=tip.getBoundingClientRect();tip.style.left=Math.max(4,Math.min(e.clientX+14,window.innerWidth-r.width-8))+"px";tip.style.top=Math.max(4,Math.min(e.clientY+16,window.innerHeight-r.height-8))+"px";};
+  document.addEventListener("mouseover",e=>{const t=e.target.closest?e.target.closest("[data-tip]"):null;if(!t){tip.style.display="none";return;}tip.innerHTML=esc(t.getAttribute("data-tip")).replace(/\n/g,"<br>");tip.style.display="block";move(e);});
+  document.addEventListener("mousemove",e=>{if(tip.style.display==="block")move(e);});
+  document.addEventListener("mouseleave",()=>{tip.style.display="none";});}
+function isPctSeries(vals){const v=vals.filter(x=>x!=null&&!isNaN(x));return v.length>0&&v.every(x=>Math.abs(x)<=2.5);}
+function tipFmt(o,vals){if(o.tipFmt)return o.tipFmt;if(o.pct||isPctSeries(vals))return v=>pct(v,1);return v=>moneyPlain(v);}
+function hitCols(n,h,texts){const X=xs(n);const w=n>1?CW/(n-1):CW;let s="";for(let i=0;i<n;i++){if(!texts[i])continue;const x0=Math.max(0,X(i)-w/2),x1=Math.min(CW,X(i)+w/2);s+=`<rect class="hit" x="${x0.toFixed(1)}" y="0" width="${(x1-x0).toFixed(1)}" height="${h}" data-tip="${esc(texts[i])}"/>`;}return s;}
+function monthLabel(o,i){return o.cats?o.cats[i]:(o.months?o.months[i]:mo(i));}
+
+/* series: [{v:[12], color, dash, w, end:fmt, name}] */
+function svgLine(o){const h=o.h||120,n=(o.series[0]&&o.series[0].v.length)||12;const X=xs(n);const allV=[].concat(...o.series.map(s=>s.v));const Y=scaleY(allV,h,.1,o.zero!==false);const F=tipFmt(o,allV);
+  let body=bandRect(o.band,X,n,h,o.hot);const zc=o.hot?"rgba(255,255,255,.6)":ink("--ink-3");
+  if(o.zero!==false){const y0=Y(0);if(y0>=0&&y0<=h)body+=`<line x1="0" y1="${y0.toFixed(1)}" x2="${CW}" y2="${y0.toFixed(1)}" stroke="${zc}" stroke-dasharray="2 3" stroke-width="1"/>`;}
+  o.series.forEach(s=>{body+=poly(s.v,X,Y,`stroke="${s.color}" stroke-width="${s.w||2}" ${s.dash?`stroke-dasharray="${s.dash}"`:""} stroke-linejoin="round" stroke-linecap="round"`);});
+  o.series.forEach(s=>{if(!s.end)return;let li=-1;s.v.forEach((v,i)=>{if(v!=null&&!isNaN(v))li=i;});if(li<0)return;const x=X(li),y=Y(s.v[li]);const anchor=x>CW*.8?"end":"start";const dx=anchor==="end"?-6:6;
+    body+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="${s.color}"/><text x="${(x+dx).toFixed(1)}" y="${Math.max(10,Math.min(h-2,y-7)).toFixed(1)}" text-anchor="${anchor}" font-size="12" font-weight="600" fill="${s.color}" font-family="Inter,system-ui,sans-serif">${esc(s.end(s.v[li]))}</text>`;});
+  (o.marks||[]).forEach(m=>{body+=`<text x="${X(m.i).toFixed(1)}" y="${h+2}" text-anchor="middle" font-size="10" fill="${ink("--ink-3")}">${esc(m.t)}</text>`;});
+  const texts=[];for(let i=0;i<n;i++){const parts=o.series.map((s,j)=>{const v=s.v[i];if(v==null||isNaN(v))return null;const nm=s.name||(j===o.series.length-1?"value":"ref");return nm+"  "+(s.fmt||F)(v);}).filter(Boolean);texts.push(parts.length?monthLabel(o,i)+"\n"+parts.join("\n"):"");}
+  body+=hitCols(n,h,texts);
+  return`<div class="chart"><svg viewBox="0 0 ${CW} ${h}">${body}</svg>${axRow(o.labels||[])}${o.legend||""}</div>`;}
+/* bars: v[12], color(i)->css; optional lines */
+function svgBars(o){const h=o.h||120,n=o.v.length;const X=xs(n);const all=o.v.slice();(o.lines||[]).forEach(l=>all.push(...l.v));const Y=scaleY(all,h,.08,true);const y0=Y(0);const bw=Math.min(30,(CW/n)*.62);const F=tipFmt(o,all);
+  let body=bandRect(o.band,X,n,h);
+  o.v.forEach((v,i)=>{if(v==null||isNaN(v))return;const y=Y(v);const top=Math.min(y,y0),hh=Math.max(1,Math.abs(y0-y));const c=typeof o.color==="function"?o.color(v,i):(o.color||ink("--ink"));
+    body+=`<rect x="${(X(i)-bw/2).toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${hh.toFixed(1)}" fill="${c}"/>`;});
+  body+=`<line x1="0" y1="${y0.toFixed(1)}" x2="${CW}" y2="${y0.toFixed(1)}" stroke="${ink("--ink-3")}" stroke-width="1"/>`;
+  (o.lines||[]).forEach(l=>{body+=poly(l.v,X,Y,`stroke="${l.color}" stroke-width="${l.w||1.8}" ${l.dash?`stroke-dasharray="${l.dash}"`:""} stroke-linejoin="round"`);});
+  if(o.end){let li=-1;o.v.forEach((v,i)=>{if(v!=null)li=i;});if(li>=0){const x=X(li),y=Y(o.v[li]);body+=`<text x="${x.toFixed(1)}" y="${(o.v[li]>=0?y-6:y+14).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="600" fill="${ink("--ink")}" font-family="Inter,system-ui,sans-serif">${esc(o.end(o.v[li]))}</text>`;}}
+  const texts=[];for(let i=0;i<n;i++){const parts=[];if(o.v[i]!=null&&!isNaN(o.v[i]))parts.push((o.name||"actual")+"  "+F(o.v[i]));(o.lines||[]).forEach((l,j)=>{const v=l.v[i];if(v!=null&&!isNaN(v))parts.push((l.name||(j===0?"plan":"target"))+"  "+F(v));});texts.push(parts.length?(o.title?o.title(i):monthLabel(o,i))+"\n"+parts.join("\n"):"");}
+  body+=hitCols(n,h,texts);
+  return`<div class="chart"><svg viewBox="0 0 ${CW} ${h}">${body}</svg>${axRow(o.labels||[])}${o.legend||""}</div>`;}
+/* stacked bars: stacks:[{v,color,name}] */
+function svgStack(o){const h=o.h||140,n=o.stacks[0].v.length;const X=xs(n);const tot=new Array(n).fill(0);o.stacks.forEach(s=>s.v.forEach((v,i)=>tot[i]+=v||0));const Y=scaleY(tot,h,.08,true);const y0=Y(0);const bw=Math.min(34,(CW/n)*.64);const F=o.tipFmt||moneyPlain;
+  let body="";const acc=new Array(n).fill(0);
+  o.stacks.forEach(s=>s.v.forEach((v,i)=>{if(!v)return;const y1=Y(acc[i]),y2=Y(acc[i]+v);body+=`<rect x="${(X(i)-bw/2).toFixed(1)}" y="${Math.min(y1,y2).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1,Math.abs(y1-y2)).toFixed(1)}" fill="${s.color}"/>`;acc[i]+=v;}));
+  body+=`<line x1="0" y1="${y0.toFixed(1)}" x2="${CW}" y2="${y0.toFixed(1)}" stroke="${ink("--ink-3")}" stroke-width="1"/>`;
+  if(o.totals)tot.forEach((t,i)=>{if(!t)return;body+=`<text x="${X(i).toFixed(1)}" y="${(Y(t)-5).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="600" fill="${ink("--ink")}" font-family="Inter,system-ui,sans-serif">${esc((o.fmt||fK)(t))}</text>`;});
+  (o.cats||[]).forEach((c,i)=>{body+=`<text x="${X(i).toFixed(1)}" y="${h+14}" text-anchor="middle" font-size="10.5" fill="${ink("--ink-3")}" font-family="Inter,system-ui,sans-serif">${esc(c)}</text>`;});
+  const texts=[];for(let i=0;i<n;i++){const parts=o.stacks.map(s=>s.v[i]?s.name+"  "+F(s.v[i]):null).filter(Boolean);if(parts.length>1)parts.push("total  "+F(tot[i]));texts.push(parts.length?(o.cats?o.cats[i]:mo(i))+"\n"+parts.join("\n"):"");}
+  body+=hitCols(n,h,texts);
+  return`<div class="chart"><svg viewBox="0 0 ${CW} ${h+(o.cats?20:0)}">${body}</svg>${axRow(o.labels||[])}${o.legend||""}</div>`;}
+function svgBridge(o){const h=o.h||200,n=o.steps.length;const W=720;const slot=W/n,bw=Math.min(64,slot*.55);
+  let run=0;const pts=o.steps.map(s=>{if(s.kind==="delta"){const a=run,b=run+s.v;run=b;return{...s,a,b};}run=s.v;return{...s,a:0,b:s.v};});
+  const all=[0];pts.forEach(p=>{all.push(p.a,p.b);});const mn=Math.min(...all),mx=Math.max(...all);const pad=(mx-mn||1)*.22;const Y=v=>24+((mx+pad)-v)/((mx-mn)+2*pad)*(h-24);
+  let body=`<line x1="0" y1="${Y(0).toFixed(1)}" x2="${W}" y2="${Y(0).toFixed(1)}" stroke="${ink("--ink-3")}"/>`;
+  pts.forEach((p,i)=>{const x=slot*i+(slot-bw)/2;const y1=Y(p.a),y2=Y(p.b);const top=Math.min(y1,y2),hh=Math.max(1.5,Math.abs(y1-y2));
+    const fill=p.kind==="delta"?((o.goodUp===false?p.v<=0:p.v>=0)?ink("--good"):ink("--bad")):(p.kind==="start"?ink("--ink-4"):(p.kind==="ref"?"none":ink("--ink")));
+    const tip=p.kind==="delta"?`${p.label}\n${p.v>=0?"+":"−"}${moneyPlain(Math.abs(p.v))}\nrunning  ${moneyPlain(p.b)}`:`${p.label}\n${moneyPlain(p.b)}`;
+    body+=`<rect x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${bw}" height="${hh.toFixed(1)}" fill="${fill}" ${p.kind==="ref"?`stroke="${ink("--ochre")}" stroke-dasharray="4 3"`:""} data-tip="${esc(tip)}"/>`;
+    const lbl=(o.fmt||fK)(p.kind==="delta"?p.v:p.b);const ly=(p.kind==="delta"?(p.v>=0?top-6:top+hh+14):(p.b>=0?top-6:top+hh+14));
+    body+=`<text x="${(x+bw/2).toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" font-size="12" font-weight="600" fill="${p.kind==="ref"?ink("--ochre"):ink("--ink")}" font-family="Inter,system-ui,sans-serif">${esc((p.kind==="delta"&&p.v>0?"+":"")+lbl)}</text>`;
+    body+=`<text x="${(x+bw/2).toFixed(1)}" y="${h+16}" text-anchor="middle" font-size="11" fill="${ink("--ink-3")}" font-family="Inter,system-ui,sans-serif">${esc(p.label)}</text>`;
+    if(i<pts.length-1&&pts[i+1].kind==="delta")body+=`<line x1="${(x+bw).toFixed(1)}" y1="${Y(p.b).toFixed(1)}" x2="${(slot*(i+1)+(slot-bw)/2).toFixed(1)}" y2="${Y(p.b).toFixed(1)}" stroke="${ink("--ink-3")}" stroke-dasharray="2 2"/>`;});
+  return`<div class="chart"><svg viewBox="0 0 ${W} ${h+22}">${body}</svg>${axRow(o.labels||[])}</div>`;}
+function svgCashBand(o){const W=1200,hT=220,gap=30,hB=120,H=hT+gap+hB;const n=12;const X=i=>i*(W/(n-1))+0;
+  const top=[].concat(o.closing,o.planLo||[],o.planHi||[]).filter(v=>v!=null);const Yt=scaleY(top.concat([0]),hT,.1,true);
+  const flows=[].concat(o.inflow||[],(o.outflow||[]).map(v=>v==null?null:-Math.abs(v))).filter(v=>v!=null);const mxF=Math.max(1,...flows.map(Math.abs));const yb0=hT+gap+hB/2;const Yb=v=>yb0-(v/mxF)*(hB/2);
+  let body="";if(o.band){const half=W/(n-1)/2;const x0=Math.max(0,X(o.band[0])-half),x1=Math.min(W,X(o.band[1])+half);if(x1>x0)body+=`<rect x="${x0.toFixed(1)}" y="0" width="${(x1-x0).toFixed(1)}" height="${H}" fill="${ink("--paper-2")}" opacity=".7"/>`;}
+  if(o.planHi){const up=o.planLo.map((v,i)=>`${X(i).toFixed(1)},${Yt(v).toFixed(1)}`),dn=o.planHi.map((v,i)=>`${X(i).toFixed(1)},${Yt(v).toFixed(1)}`).reverse();body+=`<polygon points="${up.concat(dn).join(" ")}" fill="${ink("--ochre")}" opacity=".10"/>`;body+=poly(o.planLo,X,Yt,`stroke="${ink("--ink-3")}" stroke-width="1.4"`)+poly(o.planHi,X,Yt,`stroke="${ink("--ochre")}" stroke-width="1.5" stroke-dasharray="5 4"`);}
+  else if(o.planLo)body+=poly(o.planLo,X,Yt,`stroke="${ink("--paper-3")}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"`);
+  const y0=Yt(0);body+=`<line x1="0" y1="${y0.toFixed(1)}" x2="${W}" y2="${y0.toFixed(1)}" stroke="${ink("--ink-3")}" stroke-dasharray="2 3"/><text x="4" y="${(y0-4).toFixed(1)}" font-size="10.5" fill="${ink("--ink-3")}" font-family="Inter,system-ui,sans-serif">zero</text>`;
+  body+=poly(o.closing.map((v,i)=>i<=o.la?v:null),X,Yt,`stroke="${ink("--ink")}" stroke-width="2.4" stroke-linejoin="round"`)+poly(o.closing.map((v,i)=>i>=o.la?v:null),X,Yt,`stroke="${ink("--ink-3")}" stroke-width="2.2" stroke-dasharray="5 4"`);
+  let li=-1;o.closing.forEach((v,i)=>{if(v!=null)li=i;});if(li>=0)body+=`<text x="${(X(li)-6).toFixed(1)}" y="${(Yt(o.closing[li])-8).toFixed(1)}" text-anchor="end" font-size="12" font-weight="600" fill="${ink("--ink")}" font-family="Inter,system-ui,sans-serif">${esc(fK(o.closing[li]))}</text>`;
+  if(o.la>=0&&o.closing[o.la]!=null)body+=`<circle cx="${X(o.la).toFixed(1)}" cy="${Yt(o.closing[o.la]).toFixed(1)}" r="3.5" fill="${ink("--ink")}"/>`;
+  const bw=Math.min(40,(W/n)*.5);body+=`<line x1="0" y1="${yb0.toFixed(1)}" x2="${W}" y2="${yb0.toFixed(1)}" stroke="${ink("--ink-3")}"/>`;
+  for(let i=0;i<n;i++){const op=i<=o.la?1:.4;const vi=o.inflow?o.inflow[i]:null,vo=o.outflow?o.outflow[i]:null;
+    if(vi!=null)body+=`<rect x="${(X(i)-bw/2).toFixed(1)}" y="${Yb(vi).toFixed(1)}" width="${bw}" height="${(yb0-Yb(vi)).toFixed(1)}" fill="${ink("--good")}" opacity="${op}"/>`;
+    if(vo!=null)body+=`<rect x="${(X(i)-bw/2).toFixed(1)}" y="${yb0.toFixed(1)}" width="${bw}" height="${(Yb(-Math.abs(vo))-yb0).toFixed(1)}" fill="${ink("--bad")}" opacity="${op}"/>`;}
+  MONTHS_S.forEach((m,i)=>{body+=`<text x="${X(i).toFixed(1)}" y="${H+14}" text-anchor="middle" font-size="10.5" fill="${ink("--ink-3")}" font-family="Inter,system-ui,sans-serif">${m}</text>`;});
+  const w=W/(n-1);for(let i=0;i<n;i++){const parts=[];const c=o.closing[i];if(c!=null)parts.push((i<=o.la?"closing (booked)":"closing (forecast)")+"  "+moneyPlain(c));if(o.planLo&&o.planLo[i]!=null)parts.push((o.loName||"plan")+"  "+moneyPlain(o.planLo[i]));if(o.planHi&&o.planHi[i]!=null)parts.push((o.hiName||"acceleration")+"  "+moneyPlain(o.planHi[i]));if(o.inflow&&o.inflow[i]!=null)parts.push("inflows  "+moneyPlain(o.inflow[i]));if(o.outflow&&o.outflow[i]!=null)parts.push("outflows  "+moneyPlain(-Math.abs(o.outflow[i])));if(o.inflow&&o.outflow&&o.inflow[i]!=null&&o.outflow[i]!=null)parts.push("net  "+moneyPlain(o.inflow[i]-Math.abs(o.outflow[i])));
+    if(parts.length){const x0=Math.max(0,X(i)-w/2),x1=Math.min(W,X(i)+w/2);body+=`<rect class="hit" x="${x0.toFixed(1)}" y="0" width="${(x1-x0).toFixed(1)}" height="${H}" data-tip="${esc(mo(i)+"\n"+parts.join("\n"))}"/>`;}}
+  return`<div class="chart"><svg viewBox="-8 0 ${W+16} ${H+20}">${body}</svg>${axRow(o.labels||[])}</div>`;}
+
+/* ---------- interactive full tables ---------- */
+const LINE_TO_METRIC=[[/^(sales|revenue)/i,"sales"],[/^cost of sales/i,"cos"],[/^gross profit/i,"gp"],[/^total expenses/i,"totExp"],[/^(net earnings|net profit)/i,"net"],[/payroll|salar/i,"payroll"],[/legal/i,"legal"],[/system/i,"systems"],[/marketing/i,"marketing"],[/product dev/i,"productDev"],[/freelanc/i,"freelancers"],[/^total inflows/i,"inflow"],[/^total outflows/i,"outflow"],[/^net cash/i,"net"],[/^closing/i,"closing"],[/^opening/i,"opening"],[/loan instal/i,"loanRepay"]];
+function fullTable(tabKey,kind){const tab=STATE.tabs[tabKey];if(!tab||tab.error)return`<div class="note">Tab not parsed — see Data &amp; Method.</div>`;const la=kind==="pnl"?CONFIG.LAST_ACTUAL.pnl:CONFIG.LAST_ACTUAL.cash;
+  const isHd=l=>/^(sales|revenue|cost of sales|gross profit|total expenses|net earnings|net profit|total inflows|total outflows|net cashflow|opening (cash )?balance|closing (cash )?balance|expenses|inflows|outflows)/i.test(l.trim());
+  const isTot=l=>/^(gross profit|net earnings|net profit|net cashflow|closing (cash )?balance|total expenses|total inflows|total outflows)/i.test(l.trim());
+  const isSec=l=>/^(expenses|inflows|outflows)$/i.test(l.trim());
+  const rows=tab.rows.filter(r=>r.f.some(v=>v!=null)||isHd(r.label));
+  return`<table class="t dense ix" data-tab="${tabKey}" data-kind="${kind}"><thead>${monthHead(la)}</thead><tbody>${rows.map(r=>{const idx=tab.rows.indexOf(r);if(isSec(r.label))return`<tr class="sec" data-sec="1"><td colspan="14">${esc(r.label)}</td></tr>`;const cls=isTot(r.label)?"tot":(isHd(r.label)?"hd":(r.pct?"pct":"sub"));
+    return`<tr class="${cls}" data-r="${idx}"><td title="${esc(r.label)}">${esc(r.label)}</td>${cells(r.f,la,r.pct)}<td>${r.pct?"":moneyPlain(sum(r.f))}</td></tr>`;}).join("")}</tbody></table><p class="sm" style="margin:8px 0 0;color:var(--ink-3)">Click a section name to fold it; click any line to chart it month by month against the locked plan.</p>`;}
+function lineChartRow(tabKey,kind,idx){const tab=STATE.tabs[tabKey];const r=tab.rows[idx];const la=kind==="pnl"?CONFIG.LAST_ACTUAL.pnl:CONFIG.LAST_ACTUAL.cash;const ent=Object.keys(kind==="pnl"?ENT_PNL_TAB:ENT_CASH_TAB).find(e=>(kind==="pnl"?ENT_PNL_TAB:ENT_CASH_TAB)[e]===tabKey)||"group";
+  const hit=LINE_TO_METRIC.find(([re])=>re.test(r.label.trim()));const mk=hit?hit[1]:null;const base=mk&&LOCKED[kind].realistic[ent]&&LOCKED[kind].realistic[ent][mk]?LOCKED[kind].realistic[ent][mk]:null;const tgt=mk&&kind==="pnl"&&LOCKED.pnl.target[ent][mk]?LOCKED.pnl.target[ent][mk]:null;
+  const act=sum(r.f,0,la),bs=base?sum(base,0,la):null;const isOut=kind==="cash"&&/outflow|instal|payment|expense/i.test(r.label)&&!/inflow/i.test(r.label);
+  const head=`<div style="display:flex;gap:24px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px"><b style="font-family:var(--num);font-size:15px">${esc(r.label)}</b><span class="sm">Jan–${MONTHS_S[la]} booked ${r.pct?"":moneyPlain(act)}${bs!=null?` · plan ${moneyPlain(bs)} · ${(act-bs)>=0?"+":"−"}${fK(Math.abs(act-bs))}`:(mk?"":" · no locked plan line for this row — actual only")}</span></div>`;
+  if(r.pct)return head+svgLine({h:100,series:[{v:r.f,color:C_INK(),w:2,name:"actual",end:v=>pct(v>1.5?v/100:v,1)}],zero:false,tipFmt:v=>pct(v>1.5?v/100:v,1),labels:[mo(0),"",mo(11)]});
+  const lines=[];if(base)lines.push({v:base,color:C_PLAN(),w:1.4,name:"realistic"});if(tgt)lines.push({v:tgt,color:C_TGT(),dash:"5 4",w:1.5,name:"target"});
+  return head+svgBars({h:110,v:r.f,color:(v,i)=>i<=la?(isOut?C_BAD():C_INK()):C_FCT(),lines,band:[0,la],name:"actual",labels:[mo(0),`black = booked · grey = sheet forecast${base?" · thin = realistic":""}${tgt?" · red dashed = target":""}`,mo(11)]});}
+function initTables(){if(document._ixOn)return;document._ixOn=true;
+  document.addEventListener("click",e=>{const tr=e.target.closest?e.target.closest("table.t.ix tr"):null;if(!tr)return;const tbl=tr.closest("table");
+    if(tr.hasAttribute("data-sec")){const closed=tr.classList.toggle("closed");let n=tr.nextElementSibling;while(n&&!n.hasAttribute("data-sec")){if(n.classList.contains("xrow")){n.remove();n=tr.nextElementSibling;continue;}n.classList.toggle("hidden",closed);n.classList.remove("open");n=n.nextElementSibling;}return;}
+    if(!tr.hasAttribute("data-r"))return;const nx=tr.nextElementSibling;if(nx&&nx.classList.contains("xrow")){nx.remove();tr.classList.remove("open");return;}
+    tbl.querySelectorAll("tr.xrow").forEach(x=>x.remove());tbl.querySelectorAll("tr.open").forEach(x=>x.classList.remove("open"));
+    const x=document.createElement("tr");x.className="xrow";x.innerHTML=`<td colspan="14">${lineChartRow(tbl.getAttribute("data-tab"),tbl.getAttribute("data-kind"),parseInt(tr.getAttribute("data-r"),10))}</td>`;tr.after(x);tr.classList.add("open");});}
+
+/* ---------- 01 KEY METRICS · by entity ---------- */
+function runningMargin(ent){ent=ent||"group";const la=CONFIG.LAST_ACTUAL.pnl;const A=STATE.A[ENT_PNL_TAB[ent]];if(!A||!A.sales||!A.gp)return null;
+  const s=split(A.sales,la).actual,g=split(A.gp,la).actual,n=A.net?split(A.net,la).actual:null;const R=LOCKED.pnl.realistic[ent];
+  const from=Math.max(0,la-TRAIL+1);const rs=sum(s,from,la),rg=sum(g,from,la),rn=n?sum(n,from,la):null;const ps=sum(R.sales,from,la),pg=sum(R.gp,from,la);
+  return{gpm:rs?rg/rs:null,nm:rs&&rn!=null?rn/rs:null,planGpm:ps?pg/ps:null,months:MONTHS_S[from]+"–"+MONTHS_S[la],series:s.map((v,i)=>v&&g[i]!=null?g[i]/v:null),plan:R.sales.map((v,i)=>v?R.gp[i]/v:null)};}
+function renderKey(){
+  const el=document.getElementById("pg-key");if(planOnly()){renderPlanKey(el);return;}
+  const ent=STATE.ui.keyEnt||"group";const EN=ENT_LABEL[ent];const la=CONFIG.LAST_ACTUAL.pnl,lc=CONFIG.LAST_ACTUAL.cash;const W=win(la),Wc=win(lc);const Y=STATE.year;
+  const A=STATE.A[ENT_PNL_TAB[ent]],C=STATE.A[ENT_CASH_TAB[ent]];if(!A||!A.sales){el.innerHTML=pagehead("Key metrics",EN+" tab not available")+`<div class="note">The ${EN} P&amp;L tab could not be read — see Data &amp; Method.</div>`;return;}
+  const R=LOCKED.pnl.realistic[ent],T=LOCKED.pnl.target[ent],RC=ent==="moon"?LOCKED.cash.noFunding.moon:LOCKED.cash.realistic[ent];const planName=ent==="moon"?"no-funding":"realistic";
+  const sales=split(A.sales,la),net=split(A.net,la);const PJ=projectPnl(ent);
+  const fyRev=PJ?PJ.fy.sales:sum(sales.display),fyNet=PJ?PJ.fy.net:sum(net.display);const fyRevR=sum(R.sales),fyRevT=sum(T.sales),fyNetR=sum(R.net),fyNetT=sum(T.net);
+  const RM=runningMargin(ent);const B=C&&C.closing?burnMetrics(C,lc,Wc,RC,ent):null;const FC=forecastCash(ent);
+  const ytdRev=sum(sales.actual,W.from,W.toA),ytdRevR=sum(R.sales,W.from,W.toA);
+  const closing=C&&C.closing?split(C.closing,lc):null;const cash=closing?closing.actual[Wc.toA]:null;
+  const revP=ytdRevR?(ytdRev-ytdRevR)/ytdRevR:null;
+  const runwayTxt=B?(B.cashOut!=null?`cash runs out in ${MONTHS[B.cashOut]} (${B.monthsLeft} months)`:`cash lasts beyond December on Finance's forecast`):"";
+  const burnTxt=B&&B.opBurn!=null?(B.opBurn<0?`${ent==="group"?"the group":EN} is burning ${money(-B.opBurn)} a month`:`${ent==="group"?"the group":EN} is cash-positive at ${money(B.opBurn)} a month`):"";
+  const headline=`Revenue ${pctS(revP)} vs the realistic plan ${W.isYTD?"year to date":"in "+W.label}; ${runwayTxt}; ${burnTxt}.`;
+  const opNet=C?opNetSeries(C,lc):null;const LN=loanStats(Y);const FL=finLabel(ent);
+  const entStat=e=>{const P=projectPnl(e);const Ap=STATE.A[ENT_PNL_TAB[e]],Ac=STATE.A[ENT_CASH_TAB[e]];const Re=LOCKED.pnl.realistic[e];
+    const rev=Ap&&Ap.sales?sum(split(Ap.sales,la).actual,W.from,W.toA):null,nt=Ap&&Ap.net?sum(split(Ap.net,la).actual,W.from,W.toA):null,gpA=Ap&&Ap.gp?sum(split(Ap.gp,la).actual,W.from,W.toA):null;
+    const cs=Ac&&Ac.closing?split(Ac.closing,lc).actual[Wc.toA]:null;const Be=Ac&&Ac.closing?burnMetrics(Ac,lc,Wc,e==="moon"?LOCKED.cash.noFunding.moon:LOCKED.cash.realistic[e],e):null;
+    return{e,name:ENT_LABEL[e],rev,revP:sum(Re.sales,W.from,W.toA),nt,ntP:sum(Re.net,W.from,W.toA),gpm:rev&&gpA!=null?gpA/rev:null,gpmP:sum(Re.gp,W.from,W.toA)/sum(Re.sales,W.from,W.toA),cash:cs,B:Be,P};};
+  const ents=(ent==="group"?["moon","cpx"]:[]).map(entStat);const G=ent==="group"?null:entStat("group");const me=ent==="group"?null:entStat(ent);
+  const inv=readInvestors();let freeVC=null,raised=null;if(inv){const act=inv.filter(v=>!v.cancelled);raised=inv.sheetTotal!=null?inv.sheetTotal:act.filter(v=>v.received).reduce((s,v)=>s+(v.amount||0),0);freeVC=tidy(raised-act.reduce((s,v)=>s+((v.deploy!=null&&v.amount!=null)?v.amount*(v.deploy/100):0),0));}
+  const entTxt=ents.length?ents.map(x=>x.P?`${x.name.split(" ")[0]} ${fK(x.P.fy.net)}`:"").filter(Boolean).join(", "):"";
+  const cards=ent==="group"?
+    `<div class="sec"><p class="eb">By entity · ${W.label}</p><div class="g3">
+    ${ents.map(x=>`<div class="cd"><p class="eb">${x.name}</p><div class="mid">${money(x.rev)}</div>${dl(x.rev!=null?x.rev-x.revP:null,true,fK," vs realistic")}<p class="sm">Net earnings ${money(x.nt)}, ${fK(Math.abs((x.nt||0)-x.ntP))} ${aheadBehind((x.nt||0)-x.ntP)} plan; gross margin ${pct(x.gpm)} against a planned ${pct(x.gpmP)}. Cash ${money(x.cash)} at end ${MONTHS_S[Wc.toA]}${x.B?(x.B.cashOut!=null?`, running out in ${MONTHS[x.B.cashOut]} on the forecast`:", lasting beyond December"):""}.</p></div>`).join("")}
+    <div class="cd hot"><p class="eb">Debt &amp; funding</p><div class="mid">${LN?money(LN.outstandingNow):"—"}</div><div class="d"><span class="dot a"></span>${LN?LN.activeNow+" facilities · "+fK(LN.serviceYear)+" due in "+Y:"—"}</div><p class="sm">Outstanding principal today across ${LN?[...new Set(LN.active.map(f=>f.lender))].join(", "):""}. ${raised!=null?`VC free funds $${Math.round(freeVC).toLocaleString()} of the $${Math.round(raised).toLocaleString()} raised.`:""}</p></div></div></div>`:
+    `<div class="sec"><p class="eb">${EN} inside the group · ${W.label}</p><div class="g3">
+    <div class="cd"><p class="eb">Share of group</p><div class="mid">${G&&G.rev?pct(me.rev/G.rev):"—"}</div><div class="d flat">of group revenue · ${G&&G.nt?pct(Math.abs(me.nt/G.nt)):"—"} of group net</div><p class="sm">${EN} revenue ${money(me.rev)} of the group's ${money(G?G.rev:null)}; net earnings ${money(me.nt)} against the group's ${money(G?G.nt:null)}.</p></div>
+    <div class="cd"><p class="eb">Group</p><div class="mid">${money(G?G.rev:null)}</div>${dl(G&&G.rev!=null?G.rev-G.revP:null,true,fK," vs realistic")}<p class="sm">Group net ${money(G?G.nt:null)}; cash ${money(G?G.cash:null)} at end ${MONTHS_S[Wc.toA]}${G&&G.B?(G.B.cashOut!=null?`, running out in ${MONTHS[G.B.cashOut]}`:", lasting beyond December"):""}.</p></div>
+    ${ent==="moon"?`<div class="cd hot"><p class="eb">VC funding</p><div class="mid">${raised!=null?"$"+Math.round(raised).toLocaleString():"—"}</div><div class="d"><span class="dot a"></span>${raised!=null?"free funds $"+Math.round(freeVC).toLocaleString():"—"}</div><p class="sm">Raised to date per the Investment Summary; ${B?fK(B.finInSum)+" landed in the cashflow in "+Wc.label:""}. Detail on the VC Investment page.</p></div>`:
+    `<div class="cd hot"><p class="eb">Debt</p><div class="mid">${LN?money(LN.outstandingNow):"—"}</div><div class="d"><span class="dot a"></span>${LN?LN.activeNow+" facilities · "+fK(LN.serviceYear)+" due in "+Y:"—"}</div><p class="sm">ITCAN FZ LLC carries the group's loans: ${LN?[...new Set(LN.active.map(f=>f.lender))].join(", "):""}. ${B?fK(B.repaySum)+" repaid in "+Wc.label+".":""} Detail on the Company Loans page.</p></div>`}
+    </div></div>`;
+  el.innerHTML=pagehead(`Key metrics · ${EN} · ${W.isYTD?"Jan–"+MONTHS_S[la]:W.label} ${Y} · booked through ${MONTHS_S[la]}`,`${ent==="group"?"Five numbers, one line each.":EN+" · five numbers, one line each."}`)+
+  `<div class="raise"><b>${headline}</b> Each row below says how the number is built and traces it month by month; the pages behind hold the detail.</div>`+
+  mrow(`Running margin · ${RM?RM.months:""}`,pct(RM?RM.gpm:null,1),RM?dlpts(RM.gpm-RM.planGpm," vs plan"):"",
+    `Gross profit ÷ revenue over the last three booked months — the margin ${ent==="group"?"the business":EN} runs at now, not the year-to-date average. Plan ${pct(RM?RM.planGpm:null,1)} for the same months. Net margin ${pct(RM?RM.nm:null,1)}.`,
+    svgLine({series:[{v:RM?RM.plan:[],color:C_PLAN(),dash:"3 3",w:1.4,name:"realistic plan"},{v:RM?RM.series:[],color:C_INK(),w:2,name:"actual"}],zero:false,band:[W.from,W.toA],labels:[mo(0),"dashed = realistic plan · shaded = period",mo(la)]}))+
+  mrow("Burn · operating",`<span class="${B&&B.opBurn>=0?"pos":"neg"}">${B?bigM(B.opBurn):"—"}</span>`,`<div class="d ${B&&B.opBurn>=0?"up":"dn"}">${curLabel()} per month · ${Wc.label}</div>`,
+    B?`Net cash movement with ${FL} stripped out. Including financing: ${money(B.netBurn)} a month (${fK(B.finInSum)} raised, ${fK(B.repaySum)} repaid in ${Wc.label}). Gross burn ${money(-B.avgOpOut)} a month; operating inflows cover ${pct(B.cover)} of operating outflows.`:"Cash tab not available.",
+    opNet?svgBars({v:opNet,color:v=>v>=0?C_GOOD():C_INK(),band:[Wc.from,Wc.toA],name:"operating cash movement",labels:[mo(0),"monthly operating cash movement · green = positive month",mo(lc)]}):"")+
+  mrow("Runway · Finance forecast",B?(B.cashOut!=null?`<span class="neg">${B.monthsLeft} mo</span>`:"Beyond Dec"):"—",B?(B.cashOut!=null?`<div class="d dn">cash runs out ${B.cashOutLabel}</div>`:`<div class="d up">year-end cash ${fK(B.yearEnd)}</div>`):"",
+    FC?`The closing balance in the sheet's own forecast ${FC.cashOut!=null?`goes below zero in ${MONTHS[FC.cashOut]}, ${FC.monthsLeft} months after the last booked month`:"stays above zero through December"}. Cash ${money(cash)} at end ${MONTHS_S[Wc.toA]}; ${planName} plan expected ${money(RC.closing[Wc.toA])}. ${ents.map(x=>x.B?`${x.name.split(" ")[0]} ${x.B.cashOut!=null?"runs out in "+MONTHS_S[x.B.cashOut]:"lasts beyond December"}`:"").filter(Boolean).join("; ")}`:"Cash tab not available.",
+    closing?svgLine({hot:true,series:[{v:RC.closing,color:"rgba(255,255,255,.55)",w:1.4,name:planName+" plan"},{v:closing.display.map((v,i)=>i<=lc?v:null),color:"#fff",w:2.4,name:"closing (booked)"},{v:closing.display.map((v,i)=>i>=lc?v:null),color:"rgba(255,255,255,.8)",dash:"5 4",w:2,end:v=>fK(v),name:"closing (forecast)"}],labels:[mo(0),`closing balance · solid = booked · dashed = Finance forecast · thin = ${planName} plan · dotted = zero`,mo(11)]}):"","hot")+
+  mrow(`Projected P&amp;L · FY${String(Y).slice(2)}`,`<span class="${signCls(fyNet)}">${bigM(fyNet)}</span>`,dl(fyNet-fyNetR,true,fK," vs realistic"),
+    `Net earnings: booked Jan–${MONTHS_S[la]} plus the rest of the year from the trailing 3-month run-rate on the plan's seasonal shape. Realistic ${money(fyNetR)}, target ${money(fyNetT)}. ${entTxt}`,
+    svgLine({series:[{v:cumFill(T.net),color:C_TGT(),dash:"5 4",w:1.5,name:"target (cum.)"},{v:cumFill(R.net),color:C_PLAN(),w:1.4,name:"realistic (cum.)"},{v:cumFill(PJ?PJ.net.display:net.display),color:C_INK(),w:2.2,end:v=>fK(v),name:"actual → projected (cum.)"}],band:[0,la],labels:[mo(0),"cumulative · black = actual → projected · thin = realistic · red = target",mo(11)]}))+
+  mrow("Projected YE revenue",bigM(fyRev),dl(fyRev-fyRevR,true,fK,` vs ${fK(fyRevR)} realistic`),
+    `Same projection, revenue line. ${fK(Math.abs(fyRevT-fyRev))} ${fyRev>=fyRevT?"above":"short of"} the ${fK(fyRevT)} target. ${ents.map(x=>x.P?`${x.name.split(" ")[0]} ${fK(x.P.fy.sales)}`:"").filter(Boolean).join(", ")}${W.isYTD?"":" Year to date: "+money(ytdRev)+" vs "+money(ytdRevR)+" realistic."}`,
+    svgBars({v:PJ?PJ.sales.display:sales.display,color:(v,i)=>i<=la?C_INK():C_FCT(),lines:[{v:R.sales,color:C_PLAN(),w:1.4,name:"realistic"},{v:T.sales,color:C_TGT(),dash:"5 4",w:1.5,name:"target"}],name:"revenue",labels:[mo(0),"black = booked · grey = projected · thin = realistic · red dashed = target",mo(11)]}))+
+  attention(ent==="group"?[...insightsCockpit(),...insightsCashCockpit()].filter(i=>i.tone!=="good").concat([...insightsCockpit()].filter(i=>i.tone==="good").slice(0,1)):insightsEntityPnl(ent,EN).concat(insightsEntityCash(ent,EN)),5)+cards;}
+
+/* ---------- 2027 PLAN PAGES in the P2 / C2 design ---------- */
+function renderPlanPnl(el,ent,view){const Y=STATE.year;const R=LOCKED.pnl.realistic[ent],T=LOCKED.pnl.target[ent];const EN=ENT_LABEL[ent];
+  const s=k=>({r:sum(R[k]||[]),t:sum(T[k]||[])});const rev=s("sales"),cos=s("cos"),gp=s("gp"),ex=s("totExp"),net=s("net"),pay=s("payroll");
+  const gpmR=gp.r/rev.r,gpmT=gp.t/rev.t;
+  const steps=[{label:"realistic net",v:net.r,kind:"start"},{label:"Revenue",v:rev.t-rev.r,kind:"delta"},{label:"Cost of sales",v:-(cos.t-cos.r),kind:"delta"},{label:"Payroll",v:-(pay.t-pay.r),kind:"delta"},{label:"Other opex",v:-((ex.t-pay.t)-(ex.r-pay.r)),kind:"delta"},{label:"target net",v:net.t,kind:"end"}];
+  const lead=`${Y} ${EN}: the realistic plan books ${money(rev.r)} revenue and ${money(net.r)} net; the target plan ${money(rev.t)} and ${money(net.t)}. The bridge shows what has to go right to get from one to the other${view!=="realistic"&&view!=="cockpit"?"":""}. Variance against actuals starts once the ${Y} live sheets are connected.`;
+  const multi=PNL_METRICS.filter(m=>R[m.k]&&T[m.k]).map(m=>{const r=sum(R[m.k]),t=sum(T[m.k]);const d=t-r;const good=m.good==="up"?d>=0:d<=0;
+    return`<div class="cd"><p class="eb">${m.label.replace(" (payroll)","")}</p><div class="mid">${bigM(r)}</div><div class="d ${Math.abs(d)<0.5?"flat":(good?"up":"dn")}">target ${bigM(t)} · ${d>=0?"+":"−"}${fK(Math.abs(d))}</div>${svgLine({h:60,series:[{v:T[m.k],color:C_TGT(),w:1.4,dash:"5 4",name:"target"},{v:R[m.k],color:C_INK(),w:2,name:"realistic"}],zero:false,labels:[mo(0),"",mo(11)]})}</div>`;}).join("");
+  el.innerHTML=pagehead(`Profit &amp; loss · ${EN} · ${Y} plan · realistic vs target`,`${EN} · P&amp;L · ${Y} plan`,lead)+planBanner()+
+    stripHTML([["Revenue · realistic",bigM(rev.r),dl(rev.r-rev.t,true,fK," vs target")],["Gross profit",bigM(gp.r),dlpts(gpmR-gpmT,` · margin ${pct(gpmR,1)} vs ${pct(gpmT,1)}`)],["Total expenses",bigM(ex.r),dl(ex.t-ex.r,true,fK,ex.r<=ex.t?" under target":" over target")],["Net earnings",`<span class="${signCls(net.r)}">${bigM(net.r)}</span>`,dl(net.r-net.t,true,fK," vs target")],["First profitable month",(i=>i<0?"none":MONTHS_S[i])(R.net.findIndex(v=>v>0)),"",`target: ${(i=>i<0?"none":MONTHS_S[i])(T.net.findIndex(v=>v>0))}`]])+
+    `<div class="g2" style="grid-template-columns:3fr 2fr">
+      <div class="cd"><p class="eb">Bridge · realistic net to target net · FY${String(Y).slice(2)}</p>${svgBridge({steps,labels:["green = adds to net · red = costs more · what the target plan assumes on top of realistic",""]})}</div>
+      <div class="cd"><p class="eb">Realistic vs target · FY${String(Y).slice(2)}</p><table class="t"><thead><tr><th></th><th>Realistic</th><th>Target</th><th>Δ</th></tr></thead><tbody>${[["Revenue","sales","up"],["Gross profit","gp","up"],["Total expenses","totExp","down"],["Net earnings","net","up"]].map(([l,k,g])=>{const a=sum(R[k]),b=sum(T[k]);return`<tr class="${k==="net"?"tot":""}"><td>${l}</td><td>${moneyPlain(a)}</td><td>${moneyPlain(b)}</td><td class="${favCls(b-a,g)}">${moneyPlain(b-a)}</td></tr>`;}).join("")}</tbody></table><p class="sm" style="margin-top:10px">Target margin ${pct(gpmT,1)} against ${pct(gpmR,1)} realistic; target opex carries ${fK(ex.t-ex.r)} more (growth package, raise-funded spend).</p></div></div>
+    <p class="eb" style="margin-top:22px">Every tracked line · realistic (black) vs target (red dashed) · month by month</p>
+    <div class="g4" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">${multi}</div>
+    <div class="sec"><details class="xp"><summary><span>Locked plan · full lines<span class="eb">realistic and target · ${curLabel()}</span></span></summary><div class="twrap">${lockedTable("pnl",ent,["realistic","target"])}</div></details></div>`;}
+function renderPlanCash(el,ent,view){const Y=STATE.year;const R=LOCKED.cash.realistic[ent],A=LOCKED.cash.acceleration[ent];const EN=ENT_LABEL[ent];const negR=firstNeg(R.closing),negA=firstNeg(A.closing),lowR=lowPoint(R.closing),lowA=lowPoint(A.closing);
+  const vcA=sum(A.vcIn),rep=sum(R.loanRepay);const need=Math.max(0,-Math.min(...R.closing));
+  const lead=`Opening cash ${money(R.opening[0])} (Dec-2026 close, provisional). Realistic closes ${Y} at ${money(R.closing[11])}${negR!=null?", below zero from "+MONTHS[negR]+" — "+money(need)+" short at the low point":""}; acceleration at ${money(A.closing[11])}${negA!=null?", below zero from "+MONTHS[negA]:""}${vcA?" with "+fK(vcA)+" of VC landing":""}. ${view==="variance"?"Variance needs booked "+Y+" months.":""}${view==="scenarios"?"Funding scenarios live on the Scenarios page.":""}`;
+  el.innerHTML=pagehead(`Cashflow · ${EN} · ${Y} plan · realistic vs acceleration`,`${EN} · Cashflow · ${Y} plan`,lead)+planBanner()+
+    stripHTML([["Opening cash",bigM(R.opening[0]),"","Dec-2026 close · provisional"],["Year-end · realistic",`<span class="${signCls(R.closing[11])}">${bigM(R.closing[11])}</span>`,dl(R.closing[11]-R.opening[0],true,fK," in the year")],["Low point · realistic",`<span class="${signCls(R.closing[lowR])}">${bigM(R.closing[lowR])}</span>`,"",`in ${MONTHS_S[lowR]}${negR!=null?" · below zero from "+MONTHS_S[negR]:""}`],["Year-end · acceleration",`<span class="${signCls(A.closing[11])}">${bigM(A.closing[11])}</span>`,"",vcA?`${fK(vcA)} VC in`:"no VC in this plan"],[ent==="moon"?"VC in the plan":"Loan instalments",bigM(ent==="moon"?vcA:rep),"",ent==="moon"?A.vcIn.map((v,i)=>v?MONTHS_S[i]:null).filter(Boolean).join(", "):`${money(rep/12)} a month · from Company Loans`]])+
+    `<div class="cd"><p class="eb">Closing balance · realistic solid, acceleration dashed · inflows up, outflows down · ${Y} plan</p>${svgCashBand({closing:R.closing,la:11,planLo:R.closing,planHi:A.closing,loName:"realistic",hiName:"acceleration",inflow:R.inflow,outflow:R.outflow,labels:["top: black = realistic closing · red dashed = acceleration · shaded = the gap the raise is meant to fund · dotted = zero","bottom: green = realistic inflows · red = realistic outflows"]})}</div>
+    <div class="sec">`+
+    mrow("Net cash movement · realistic",`<span class="${signCls(sum(R.net))}">${bigM(sum(R.net))}</span>`,`<div class="d flat">${money(sum(R.net)/12)} a month on average</div>`,`Monthly net cashflow in the realistic plan; acceleration ${money(sum(A.net))} for the year. Operations ${money(sum(R.opsIn))} in, ${money(sum(R.opsOut||R.outflow))} out.`,
+      svgBars({v:R.net,color:v=>v>=0?C_GOOD():C_INK(),lines:[{v:A.net,color:C_TGT(),dash:"5 4",w:1.5,name:"acceleration"}],name:"realistic",labels:[mo(0),"bars = realistic · red dashed = acceleration",mo(11)]}))+
+    `</div><div class="sec"><details class="xp"><summary><span>Locked plan · full lines<span class="eb">realistic and acceleration · ${curLabel()}</span></span></summary><div class="twrap">${lockedTable("cash",ent,["realistic","acceleration"])}</div></details></div>`;}
+
+/* ---------- 05 LOANS · lane fixes ---------- */
+function renderLoans(){
+  const el=document.getElementById("pg-loans");const year=STATE.ui.loanYear;const S=loanStats(year);const closed=LOANS.facilities.filter(f=>f.status==="closed");const active=S.active;const today=S.today;
+  const t0=Math.min(...active.map(f=>monthIndex(f.start))),t1=Math.max(...active.map(f=>monthIndex(f.end)))+1;const span=t1-t0;const px=s=>((monthIndex(s)-t0)/span*100);const todayPx=((monthIndex(today)+(parseInt(today.slice(8),10)-1)/31-t0)/span*100);
+  const yrs=[];for(let y=Math.floor(t0/12);y<=Math.floor((t1-1)/12);y++)yrs.push(y);
+  const allIn=active.reduce((s,f)=>s+f.totalInterest+f.fees,0),allP=active.reduce((s,f)=>s+f.principal,0);const lastEnd=active.map(f=>f.end).sort().slice(-1)[0];
+  const next30=(()=>{const t=new Date();const lim=new Date(t.getFullYear(),t.getMonth()+1,t.getDate());const ls=lim.getFullYear()+"-"+String(lim.getMonth()+1).padStart(2,"0")+"-"+String(lim.getDate()).padStart(2,"0");let n=0,amt=0;active.forEach(f=>f.schedule.forEach(s=>{if(s.d>today&&s.d<=ls){n++;amt+=s.pay;}}));return{n,amt};})();
+  const lead=`${money(S.outstandingNow)} of principal outstanding today across ${S.activeNow} facilities. ${money(next30.amt)} falls due in the next 30 days (${next30.n} instalments). In ${year} the schedules call for ${money(S.serviceYear)} (${fK(S.principalYear)} principal, ${fK(S.interestYear)} interest), taking the balance to ${money(S.outstandingYE)} by December. Debt-free ${fmtD(lastEnd).replace(/^\d+ /,"")} if nothing new is signed.`;
+  const lanes=active.slice().sort((a,b)=>a.start<b.start?-1:1).map(f=>{const bal=balanceAt(f,today);const rep=f.principal-bal;const paidN=f.schedule.filter(s=>s.d<=today).length;const l=px(f.start),r=px(f.end);const w=r-l;const repW=w*(rep/f.principal);const inside=repW>7;
+    const tipA=`${f.name}\nrepaid  ${moneyPlain(rep)}  (${paidN} of ${f.schedule.length} instalments)\nremaining  ${moneyPlain(bal)}\n${fmtD(f.start)} → ${fmtD(f.end)}`;
+    return`<div class="lane" data-l="${f.id}"><div><b>${esc(f.name)}</b><div class="sm">${esc(f.lender)} · ${esc(f.kind)} · ${fK(f.principal)} · ${moneyPlain(f.emi)}/mo · ${f.rate!=null?pct(f.rate,f.rate<0.2?2:1):"—"}</div>${f.note?`<div class="why">${esc(f.note)}</div>`:""}</div>
+      <div class="gbar"><i style="left:${l.toFixed(2)}%;width:${repW.toFixed(2)}%" data-tip="${esc(tipA)}"></i><b style="left:${(l+repW).toFixed(2)}%;width:${(w-repW).toFixed(2)}%" data-tip="${esc(tipA)}"></b><span class="${inside?"":"out"}" style="left:calc(${(inside?l:r).toFixed(2)}% + 8px)">${fK(rep)} repaid · ${paidN}/${f.schedule.length}</span><em style="left:${todayPx.toFixed(2)}%"></em></div>
+      <div class="sm" style="text-align:right"><b style="color:var(--ink)">${fK(bal)}</b> left · ends ${fmtD(f.end).replace(/ (\d{4})$/,"-$1").replace(/^\d+ /,"")}</div></div>`;}).join("");
+  const sched=active.map(f=>`<details class="xp"><summary><span>${esc(f.name)}<span class="eb">${f.schedule.length} instalments · ${f.rateNote?esc(f.rateNote):""}${f.feeNote?" · fees: "+esc(f.feeNote):""}</span></span></summary><div class="twrap" style="max-height:320px"><table class="t dense"><thead><tr><th style="min-width:40px">#</th><th class="l">Date</th><th>Instalment</th><th>Interest</th><th>Principal</th><th>Outstanding</th></tr></thead><tbody>${f.schedule.map((s,i)=>`<tr class="${s.d<=today?"":"dim"}"><td style="min-width:40px">${i+1}</td><td class="l">${fmtD(s.d)}${s.d<=today?"":' <span class="tag n">due</span>'}</td><td>${moneyPlain(s.pay)}</td><td>${moneyPlain(s.int)}</td><td>${moneyPlain(s.prin)}</td><td>${moneyPlain(s.bal)}</td></tr>`).join("")}</tbody></table></div></details>`).join("");
+  const lenders=[...new Set(active.map(f=>f.lender))];
+  el.innerHTML=pagehead(`Company loans · ITCAN FZ LLC · as at ${fmtD(today)} · schedules from Loan schedule.xlsx · ${curLabel()}${STATE.cur==="USD"?" at "+CONFIG.USD_AED:""}`,"Company Loans",lead)+
+    stripHTML([["Outstanding today",bigM(S.outstandingNow),"",`${S.activeNow} facilities`],["Next 30 days",bigM(next30.amt),"",`${next30.n} instalments due`],[`Due in ${year}`,bigM(S.serviceYear),"",`${fK(S.principalYear)} principal · ${fK(S.interestYear)} interest`],[`Ending in ${year}`,String(S.ending.length),"",S.ending.length?S.ending.map(f=>f.lender).join(" · "):"none"],["All-in cost · active",pct(allIn/allP,1),"","interest + fees ÷ principal over the life"]])+
+    `<div class="cd gantt"><p class="eb">Every facility on one time axis · black = principal repaid so far · grey = still to pay · red line = today (${fmtD(today)}) · hover a bar for the numbers</p>
+      <div class="yr"><div></div><div class="scale">${yrs.map(y=>`<span style="left:${((y*12-t0)/span*100).toFixed(2)}%">${y}</span>`).join("")}</div><div></div></div>${lanes}</div>
+    <div class="sec">`+
+    mrow(`Debt service · ${year}`,bigM(S.serviceYear),`<div class="d flat">${money(S.serviceYear/12)} a month on average</div>`,`Instalments due each month: principal in black, interest in red. This is the loan-repayment line the cashflow has to carry.`,
+      svgStack({stacks:[{name:"principal",v:S.monthly.map(m=>m.prin),color:C_INK()},{name:"interest",v:S.monthly.map(m=>m.int),color:C_TGT()}],cats:MONTHS_S,totals:true,legend:lg([["",C_INK(),"Principal"],["",C_TGT(),"Interest"]])}))+
+    mrow(`Outstanding · end ${year}`,bigM(S.outstandingYE),dl(S.outstandingYS-S.outstandingYE,true,fK," repaid in the year"),`Month-end principal by lender. ${lenders.map(l=>l+" "+fK(active.filter(f=>f.lender===l).reduce((s,f)=>s+balanceAt(f,year+"-12-31"),0))).join(" · ")} at December.`,
+      svgStack({stacks:lenders.map(l=>({name:l,v:S.monthly.map(m=>active.reduce((s,f,i)=>s+(f.lender===l?m.bal[i]:0),0)),color:lcol(l)})),cats:MONTHS_S,legend:lg(lenders.map(l=>["",lcol(l),l]))}))+
+    `</div><div class="sec"><p class="eb">Schedules</p>${sched}
+    <details class="xp"><summary><span>Closed facilities · history<span class="eb">${closed.length} loans · ${fK(closed.reduce((s,f)=>s+f.principal,0))} borrowed · ${fK(closed.reduce((s,f)=>s+f.totalInterest,0))} interest paid</span></span></summary><div class="twrap"><table class="t dense"><thead><tr><th>Facility</th><th>Principal</th><th>Interest paid</th><th>Fees</th><th>All-in cost</th><th>Start</th><th>Closed</th><th class="l">Note</th></tr></thead><tbody>${closed.map(f=>`<tr><td><span class="dot" style="background:${lcol(f.lender)}"></span>${esc(f.name)}</td><td>${moneyPlain(f.principal)}</td><td>${moneyPlain(f.totalInterest)}</td><td>${moneyPlain(f.fees)}</td><td>${pct((f.totalInterest+f.fees)/f.principal,1)}</td><td>${fmtD(f.start)}</td><td>${fmtD(f.end)}</td><td class="l" style="white-space:normal">${esc(f.note||"")}</td></tr>`).join("")}</tbody></table></div></details>
+    <div class="note" style="margin-top:14px"><b>How to read this page.</b> Schedules are copied from the loan workbook and embedded. Outstanding = principal still owed after the last instalment that has fallen due. FlapKap is receivables finance: 750,000 advanced, 820,878 repaid over six cheques; the 70,878 difference is treated as interest. Mashreq's sheet notes "ITCAN stops paying" from April 2026 — kept in the totals until confirmed. When a facility changes, send the updated workbook and the page is re-embedded.</div></div>`;}
+
+/* ---------- 06 SCENARIOS ---------- */
+const SLA_FALLBACK=410285; /* Funding tab 2026: systems 35,000 + PAM 97,000 + G&A 278,285 per month */
+function mtSettlement(){/* what Moontech is owed by ITCAN for its share of commission, net of the SLA charge Moontech owes ITCAN, against what was actually transferred */
+  const la=CONFIG.LAST_ACTUAL.cash,lp=CONFIG.LAST_ACTUAL.pnl;const G=STATE.tabs.pnl_group,M=STATE.tabs.cf_moon,Cx=STATE.tabs.cf_cpx;if(!G||G.error||!M||M.error)return null;
+  const share=G.findAny(["moontech- total","moontech total"]);const Am=STATE.A.cf_moon;if(!share||!Am)return null;
+  const paidRow=M.findAny(["sla- revenue","sla revenue"],Am.inflowHdr,Am.inflow);const slaOut=Am.outflowHdr&&Am.outflow?M.between(Am.outflowHdr,Am.outflow).filter(r=>/sla/i.test(r.label)):[];
+  let slaMo=null;if(Cx&&!Cx.error){const r=Cx.findAny(["sla- revenue moontech","sla revenue moontech"]);if(r){const nz=r.f.filter(v=>v);if(nz.length)slaMo=Math.max(...nz);}}
+  if(slaMo==null)slaMo=SLA_FALLBACK;
+  const l=Math.min(la,lp);const earned=[],sla=[],paid=[],slaPaid=[],gap=[];for(let m=0;m<12;m++){if(m>l){earned.push(null);sla.push(null);paid.push(null);slaPaid.push(null);gap.push(0);continue;}const e=share.f[m]||0,p=paidRow?(paidRow.f[m]||0):0,sp=slaOut.reduce((s,r)=>s+(r.f[m]||0),0);earned.push(e);sla.push(slaMo);paid.push(p);slaPaid.push(sp);gap.push((e-slaMo)-(p-sp));}
+  return{earned,sla,paid,slaPaid,gap,cum:cumFill(gap),la:l,slaMo,shareLabel:share.label,paidLabel:paidRow?paidRow.label:null,slaRows:slaOut.map(r=>r.label),fromFallback:slaMo===SLA_FALLBACK};}
+function scDefaults(){const sc=STATE.ui.sc;if(sc._init)return;sc._init=true;const R=LOCKED_BY_YEAR[2027];if(!R)return;const cpx=R.cash.realistic.cpx,moA=R.cash.acceleration.moon;
+  const need=Math.max(0,-Math.min(...cpx.closing));sc.loanAmt=Math.ceil(need/1e5)*1e5;const fn=firstNeg(cpx.closing);sc.loanMonth=fn==null?0:Math.max(0,fn);
+  const noVc=moA.closing.map((v,i)=>v-cumFill(moA.vcIn)[i]);const vneed=Math.max(0,-Math.min(...noVc));sc.vcAmt=Math.ceil(vneed/1e5)*1e5;const fv=firstNeg(noVc);sc.vcMonth=fv==null?0:Math.max(0,fv);}
+function renderScenarios(){
+  const el=document.getElementById("pg-sc");const sc=STATE.ui.sc;scDefaults();const ent=sc.ent||"group",EN=ENT_LABEL[ent],Y=STATE.year;
+  const ye=a=>a?a[11]:null;const low=a=>{let i=0;a.forEach((v,j)=>{if(v!=null&&(a[i]==null||v<a[i]))i=j;});return i;};
+  const co=a=>{const i=cashOutMonth(a);return i==null?'<span class="tag g">stays positive</span>':`<span class="tag r">below zero from ${MONTHS_S[i]}</span>`;};
+  const tg=(id,on,label,sub,dis)=>`<label class="toggle" ${dis?'style="opacity:.45" title="'+esc(dis)+'"':""}><input type="checkbox" id="${id}" ${on?"checked":""} ${dis?"disabled":""}><span>${label}${sub?`<span class="sm">${sub}</span>`:""}</span></label>`;
+  const monthSel=(id,v)=>`<select id="${id}">${MONTHS_S.map((m,i)=>`<option value="${i}" ${i===v?"selected":""}>${m}-${String(Y).slice(2)}</option>`).join("")}</select>`;
+  const mtable=(live,scen,la)=>`<table class="t dense"><thead><tr><th>Closing balance · ${curLabel()}</th>${MONTHS_S.map((m,i)=>`<th class="${la!=null&&i>la?"fct":""}">${m}</th>`).join("")}</tr></thead><tbody><tr><td>${Y===2026?"Live path":"Realistic plan"}</td>${live.map(v=>`<td>${moneyPlain(v)}</td>`).join("")}</tr><tr class="hd"><td>Scenario</td>${scen.map(v=>`<td class="${v!=null&&v<0?"unf":""}">${moneyPlain(v)}</td>`).join("")}</tr><tr class="sub"><td>Δ</td>${scen.map((v,i)=>`<td class="${v==null||live[i]==null?"":favCls(v-live[i],"up")}">${v==null||live[i]==null?"—":moneyPlain(v-live[i])}</td>`).join("")}</tr></tbody></table>`;
+  let html="",bind=()=>{};
+  if(!planOnly()){
+    const la=CONFIG.LAST_ACTUAL.cash;const F=liveFinancing(ent),FC=forecastCash(ent);if(!F||!FC){el.innerHTML=pagehead("Scenarios",EN)+`<div class="note">The ${EN} cashflow tab could not be read — see Data &amp; Method.</div>`;return;}
+    const live=FC.closing.display;const vc=cumFill(F.vc),loan=cumFill(F.loan),repay=cumFill(F.repay);const MT=mtSettlement();
+    const vcTot=sum(F.vc),loanTot=sum(F.loan),repTot=sum(F.repay);const mtSign=ent==="moon"?1:(ent==="cpx"?-1:0);
+    const scen=live.map((c,m)=>{if(c==null)return null;let v=c;if(sc.noVC)v-=vc[m];if(sc.noLoan){v-=loan[m];if(sc.noLoanRepay)v+=repay[m];}if(sc.mtFull&&MT)v+=mtSign*MT.cum[m];return v;});
+    const active=[sc.noVC&&vcTot?"no VC":null,sc.noLoan&&loanTot?"no loans":null,sc.mtFull&&mtSign?"MT settled in full":null].filter(Boolean);
+    const lo=low(scen),loL=low(live);
+    const lead=`${EN}, ${Y}: the live path (booked Jan–${MONTHS_S[la]}, then Finance's forecast) ends the year at ${money(ye(live))}. ${active.length?`With ${active.join(" + ")}: ${money(ye(scen))} at year end, low point ${money(scen[lo])} in ${MONTHS_S[lo]}${cashOutMonth(scen)!=null?", below zero from "+MONTHS[cashOutMonth(scen)]:""}.`:"Switch a scenario on to see what the cash would have looked like without it."}`;
+    const mtTxt=MT?`Moontech's share of commission (Group P&amp;L "${esc(MT.shareLabel)}") Jan–${MONTHS_S[MT.la]} ${money(sum(MT.earned,0,MT.la))}, less the SLA charge ${money(MT.slaMo)} a month${MT.fromFallback?" (Funding-tab figure; no SLA transfer booked yet)":" (per the ITCAN tab)"} = ${money(sum(MT.earned,0,MT.la)-MT.slaMo*(MT.la+1))} due net. Transferred so far ${money(sum(MT.paid,0,MT.la))} (cash row "${esc(MT.paidLabel||"SLA- Revenue")}")${sum(MT.slaPaid,0,MT.la)?", SLA paid back "+money(sum(MT.slaPaid,0,MT.la)):""}. Unsettled balance ${money(MT.cum[MT.la])}: ${MT.cum[MT.la]>=0?"Moontech is owed":"Moontech has been paid ahead by"} ${money(Math.abs(MT.cum[MT.la]))}.`:"Needs the Group P&amp;L and Moontech cash tabs.";
+    html=pagehead(`Scenarios · ${EN} · ${Y} · actual year to date`,"What the cash looks like without the money that moved",lead)+
+      `<div class="cd scbox">
+        ${tg("sc-noloan",sc.noLoan,"If no loans were taken",`${money(loanTot)} drawn in ${Y}`,ent==="moon"?"Moontech carries no loans":(!loanTot?"no loan draws recorded":null))}
+        ${sc.noLoan&&ent!=="moon"?tg("sc-norepay",sc.noLoanRepay,"…and the instalments were not paid either",`${money(repTot)} repaid in ${Y}`):""}
+        ${tg("sc-novc",sc.noVC,"If no VC investment",`${money(vcTot)} landed in ${Y}`,ent==="cpx"?"VC lands in Moontech":(!vcTot?"no VC recorded":null))}
+        ${tg("sc-mt",sc.mtFull,"If MT was settled in full, net of SLA",MT?`${money(Math.abs(MT.cum[MT.la]))} ${MT.cum[MT.la]>=0?"still owed to Moontech":"paid ahead to Moontech"}`:"needs the P&amp;L tab",ent==="group"?"intercompany — nets to zero at group level":(!MT?"not computable":null))}
+      </div>`+
+      stripHTML([["Year end · live",`<span class="${signCls(ye(live))}">${bigM(ye(live))}</span>`,"",`low ${fK(live[loL])} in ${MONTHS_S[loL]}`],["Year end · scenario",`<span class="${signCls(ye(scen))}">${bigM(ye(scen))}</span>`,dl(ye(scen)-ye(live),true,fK," vs live"),""],["Low point · scenario",`<span class="${signCls(scen[lo])}">${bigM(scen[lo])}</span>`,"",`in ${MONTHS_S[lo]}`],["Cash-out",co(scen),"",`live: ${cashOutMonth(live)==null?"stays positive":"below zero from "+MONTHS_S[cashOutMonth(live)]}`],[`Cash · end ${MONTHS_S[la]}`,bigM(live[la]),dl(scen[la]-live[la],true,fK," in the scenario"),"booked"]])+
+      `<div class="cd"><p class="eb">Closing balance · black = live path · red = scenario · dotted = zero · solid = booked, dashed = forecast</p>${svgLine({h:200,series:[{v:live.map((v,i)=>i<=la?v:null),color:C_INK(),w:2.4,name:"live (booked)"},{v:live.map((v,i)=>i>=la?v:null),color:C_INK(),w:2,dash:"5 4",name:"live (forecast)"},{v:scen.map((v,i)=>i<=la?v:null),color:C_TGT(),w:2.4,name:"scenario (booked)"},{v:scen.map((v,i)=>i>=la?v:null),color:C_TGT(),w:2,dash:"5 4",end:v=>fK(v),name:"scenario (forecast)"}],band:[0,la],labels:[mo(0),"shaded = booked months",mo(11)]})}</div>
+      <div class="sec">${tableCard(`Month by month · ${curLabel()}`,"",mtable(live,scen,la))}</div>
+      <div class="sec"><p class="eb">How each switch is built</p><div class="g3">
+        <div class="cd"><p class="eb">No loans</p><p class="sm">Takes the loan draws the ${EN} cash tab records (${money(loanTot)}) back out of every month after they landed. With the second switch on, the ${money(repTot)} of instalments paid in ${Y} come back as well — the cash the loans cost to carry.</p></div>
+        <div class="cd"><p class="eb">No VC</p><p class="sm">Takes the VC receipts the cash tab records (${money(vcTot)}) back out from the month they landed. VC received before ${Y} stays in opening cash.</p></div>
+        <div class="cd"><p class="eb">MT settled in full, net of SLA</p><p class="sm">${mtTxt} The switch moves that balance: Moontech up, ITCAN down, group unchanged; forecast months carry the ${MONTHS_S[MT?MT.la:la]} balance forward.</p></div>
+      </div></div>`;
+    bind=()=>{const on=(id,fn)=>{const x=document.getElementById(id);if(x)x.addEventListener("change",e=>{fn(e.target.checked);renderScenarios();});};on("sc-noloan",v=>sc.noLoan=v);on("sc-norepay",v=>sc.noLoanRepay=v);on("sc-novc",v=>sc.noVC=v);on("sc-mt",v=>sc.mtFull=v);};
+  }else{
+    const R=LOCKED.cash.realistic[ent],A=LOCKED.cash.acceleration[ent];const cpx=LOCKED.cash.realistic.cpx,moA=LOCKED.cash.acceleration.moon,moR=LOCKED.cash.realistic.moon;
+    const live=R.closing;const repay=cumFill(R.loanRepay),vcR=cumFill(R.vcIn);
+    const loanIn=MONTHS_S.map((_,m)=>sc.loan27&&m>=sc.loanMonth?sc.loanAmt:0),vcIn=MONTHS_S.map((_,m)=>sc.vc27&&m>=sc.vcMonth?sc.vcAmt:0);
+    const applyLoan=ent!=="moon",applyVC=ent!=="cpx";
+    const scen=live.map((c,m)=>{let v=c;if(applyLoan&&sc.noRepay27)v+=repay[m];if(applyLoan)v+=loanIn[m];if(applyVC)v+=vcIn[m];if(applyVC&&sc.noVC)v-=vcR[m];return v;});
+    const needCpx=Math.max(0,-Math.min(...cpx.closing)),fnCpx=firstNeg(cpx.closing);const noVcA=moA.closing.map((v,i)=>v-cumFill(moA.vcIn)[i]);const needMo=Math.max(0,-Math.min(...noVcA)),fnMo=firstNeg(noVcA);const lowMoR=lowPoint(moR.closing);
+    const lo=low(scen),loL=low(live);
+    const lead=`${Y} on the locked realistic plan: ITCAN ${fnCpx!=null?"goes below zero in "+MONTHS[fnCpx]+" and needs "+money(needCpx)+" to stay above zero through December":"stays above zero"}; Moontech ${firstNeg(moR.closing)!=null?"goes below zero in "+MONTHS[firstNeg(moR.closing)]:"stays positive on realistic (low "+money(moR.closing[lowMoR])+" in "+MONTHS_S[lowMoR]+")"}, and the acceleration spend needs ${money(needMo)} of VC${fnMo!=null?" by "+MONTHS[fnMo]:""} to hold. ${EN}: year end ${money(ye(live))} realistic${scen.some((v,i)=>Math.abs(v-live[i])>0.5)?`, ${money(ye(scen))} in the scenario`:""}.`;
+    html=pagehead(`Scenarios · ${EN} · ${Y} plan`,"What has to be raised, and when",lead)+
+      stripHTML([["ITCAN · loan needed",`<span class="neg">${bigM(needCpx)}</span>`,"",fnCpx!=null?`by ${MONTHS_S[fnCpx]} · realistic plan`:"realistic plan stays positive"],["ITCAN · low point",`<span class="${signCls(Math.min(...cpx.closing))}">${bigM(Math.min(...cpx.closing))}</span>`,"",`in ${MONTHS_S[lowPoint(cpx.closing)]} · instalments ${fK(sum(cpx.loanRepay))} in the year`],["Moontech · VC for acceleration",`<span class="neg">${bigM(needMo)}</span>`,"",fnMo!=null?`first needed in ${MONTHS_S[fnMo]} · plan assumes ${fK(sum(moA.vcIn))}`:"acceleration self-funding"],["Moontech · realistic floor",`<span class="${signCls(moR.closing[lowMoR])}">${bigM(moR.closing[lowMoR])}</span>`,"",`in ${MONTHS_S[lowMoR]} · working capital without a raise`],[`${EN} · year end`,`<span class="${signCls(ye(scen))}">${bigM(ye(scen))}</span>`,dl(ye(scen)-ye(live),true,fK," vs realistic"),"in the scenario"]])+
+      `<div class="cd scbox">
+        <div class="grp">${tg("sc-loan27",sc.loan27,"Procure a loan for ITCAN","",ent==="moon"?"loans sit in ITCAN":null)}<input type="number" id="sc-loanamt" value="${sc.loanAmt}" step="100000" min="0" ${ent==="moon"?"disabled":""}> <span class="sm">AED, landing</span> ${monthSel("sc-loanmo",sc.loanMonth)}</div>
+        <div class="grp">${tg("sc-vc27",sc.vc27,"Raise VC for Moontech","",ent==="cpx"?"VC lands in Moontech":null)}<input type="number" id="sc-vcamt" value="${sc.vcAmt}" step="100000" min="0" ${ent==="cpx"?"disabled":""}> <span class="sm">AED, landing</span> ${monthSel("sc-vcmo",sc.vcMonth)}</div>
+        ${tg("sc-norepay27",sc.noRepay27,"If the existing loans were not being repaid",`${money(sum(R.loanRepay))} of instalments in the plan`,ent==="moon"?"Moontech carries no loans":null)}
+        ${tg("sc-novc27",sc.noVC,"Without the VC already in the realistic plan",`${money(sum(R.vcIn))}`,ent==="cpx"?"VC lands in Moontech":(!sum(R.vcIn)?"none in the plan":null))}
+      </div>
+      <div class="cd"><p class="eb">Closing balance · black = realistic plan · red = scenario · thin dashed = acceleration plan · dotted = zero</p>${svgLine({h:200,series:[{v:A.closing,color:C_PLAN(),w:1.3,dash:"3 3",name:"acceleration plan"},{v:live,color:C_INK(),w:2.4,name:"realistic plan"},{v:scen,color:C_TGT(),w:2.4,end:v=>fK(v),name:"scenario"}],labels:[mo(0),"",mo(11)]})}</div>
+      <div class="sec">${tableCard(`Month by month · ${curLabel()}`,"",mtable(live,scen,null))}</div>
+      <div class="sec"><p class="eb">Reading the numbers</p><div class="g3">
+        <div class="cd"><p class="eb">ITCAN · when the loan is needed</p><p class="sm">The realistic plan has ITCAN's closing balance ${fnCpx!=null?"turning negative in "+MONTHS[fnCpx]+" and reaching "+money(Math.min(...cpx.closing))+" by "+MONTHS_S[lowPoint(cpx.closing)]:"positive all year"}. A facility of ${money(needCpx)} landing before ${fnCpx!=null?MONTHS[fnCpx]:"year end"} keeps every month above zero; the existing instalments of ${fK(sum(cpx.loanRepay))} are already inside the plan.</p></div>
+        <div class="cd"><p class="eb">Moontech · working-capital continuity</p><p class="sm">On realistic spend Moontech ${firstNeg(moR.closing)!=null?"runs below zero from "+MONTHS[firstNeg(moR.closing)]:"stays positive, lowest at "+money(moR.closing[lowMoR])+" in "+MONTHS_S[lowMoR]}. The acceleration plan's spending needs ${money(needMo)} of VC${fnMo!=null?", first in "+MONTHS[fnMo]:""}; the plan books ${fK(sum(moA.vcIn))} across ${moA.vcIn.map((v,i)=>v?MONTHS_S[i]:null).filter(Boolean).join(", ")}.</p></div>
+        <div class="cd"><p class="eb">How the switches work</p><p class="sm">A loan or raise adds its amount to every month from the landing month on (no interest or repayments modelled — see Company Loans for real schedules). "Not repaid" gives back the plan's instalments month by month. Amounts are AED; change the figure or the month and the chart updates.</p></div>
+      </div></div>`;
+    bind=()=>{const on=(id,ev,fn)=>{const x=document.getElementById(id);if(x)x.addEventListener(ev,e=>{fn(e.target);renderScenarios();});};on("sc-loan27","change",t=>sc.loan27=t.checked);on("sc-vc27","change",t=>sc.vc27=t.checked);on("sc-norepay27","change",t=>sc.noRepay27=t.checked);on("sc-novc27","change",t=>sc.noVC=t.checked);
+      on("sc-loanamt","change",t=>sc.loanAmt=parseFloat(t.value)||0);on("sc-vcamt","change",t=>sc.vcAmt=parseFloat(t.value)||0);on("sc-loanmo","change",t=>sc.loanMonth=parseInt(t.value,10));on("sc-vcmo","change",t=>sc.vcMonth=parseInt(t.value,10));};
+  }
+  el.innerHTML=html;bind();}
+
+/* ---------- controls · subtabs · scenarios subtab removed from Cashflow ---------- */
+SUBTABS.cash=[["cockpit","Cockpit"],["variance","Variance"]];
+function renderControls(){const la=CONFIG.LAST_ACTUAL.pnl;const p=STATE.period;const host=document.getElementById("controls");const W=win(la);const pg=STATE.page;const parts=[];
+  if(pg==="loans")parts.push(`<div class="ctl"><label>Year</label>${segHTML([2026,2027,2028].map(y=>({k:String(y),label:String(y)})),String(STATE.ui.loanYear),"lyear")}</div>`);
+  else if(pg!=="vc"&&pg!=="health")parts.push(`<div class="ctl"><label>Year</label>${segHTML(Object.keys(CONFIG.YEARS).map(y=>({k:y,label:y+(CONFIG.YEARS[y].TABS?"":" · plan")})),String(STATE.year),"year")}</div>`);
+  const ENTS=[{k:"group",label:"Group"},{k:"moon",label:"Moontech"},{k:"cpx",label:"ITCAN · CPX/MARS"}];
+  if(pg==="key")parts.push(`<div class="ctl"><label>Entity</label>${segHTML(ENTS,STATE.ui.keyEnt||"group","kent")}</div>`);
+  if(pg==="pnl")parts.push(`<div class="ctl"><label>Entity</label>${segHTML(ENTS,STATE.ui.pnlEnt,"pent")}</div>`);
+  if(pg==="cash")parts.push(`<div class="ctl"><label>Entity</label>${segHTML(ENTS,STATE.ui.cashEnt,"cent")}</div>`);
+  if(pg==="sc")parts.push(`<div class="ctl"><label>Entity</label>${segHTML(ENTS,STATE.ui.sc.ent||"group","sent")}</div>`);
+  if((pg==="key"||pg==="pnl"||pg==="cash")&&!planOnly()){let sub="";if(p.mode==="month")sub=pills(MONTHS_S.slice(0,la+1).map((m,i)=>({k:String(i),label:m})),String(Math.min(p.idx,la)),"pidx");else if(p.mode==="quarter")sub=pills([0,1,2,3].filter(q=>q*3<=la).map(q=>({k:String(q),label:"Q"+(q+1)+(q*3+2>la?" (to "+MONTHS_S[la]+")":"")})),String(p.idx),"pidx");
+    parts.push(`<div class="ctl"><label>Period</label>${segHTML([{k:"ytd",label:"Year to date"},{k:"quarter",label:"Quarter"},{k:"month",label:"Month"}],p.mode,"pmode")}${sub}<span class="sm">${W.isYTD?"Jan–"+MONTHS_S[la]:(W.from===W.toA?MONTHS[W.from]:MONTHS_S[W.from]+"–"+MONTHS_S[W.toA])} · booked through ${MONTHS_S[la]}</span></div>`);}
+  if(pg!=="health")parts.push(`<div class="ctl"><label>Currency</label>${segHTML([{k:"AED",label:"AED"},{k:"USD",label:"USD"}],STATE.cur,"cur")}</div>`);
+  host.innerHTML=parts.join("");host.style.display=parts.length?"":"none";
+  host.querySelectorAll("[data-year]").forEach(b=>b.addEventListener("click",()=>setYear(b.getAttribute("data-year"))));
+  host.querySelectorAll("[data-pmode]").forEach(b=>b.addEventListener("click",()=>{STATE.period.mode=b.getAttribute("data-pmode");if(STATE.period.mode==="month")STATE.period.idx=la;if(STATE.period.mode==="quarter")STATE.period.idx=Math.floor(la/3);rerenderAll();}));
+  bindPills(host,"pidx",v=>{STATE.period.idx=parseInt(v,10);rerenderAll();});
+  host.querySelectorAll("[data-cur]").forEach(b=>b.addEventListener("click",()=>{STATE.cur=b.getAttribute("data-cur");try{localStorage.setItem("itcan-cur",STATE.cur);}catch(e){}rerenderAll();}));
+  host.querySelectorAll("[data-kent]").forEach(b=>b.addEventListener("click",()=>{STATE.ui.keyEnt=b.getAttribute("data-kent");renderControls();renderKey();}));
+  host.querySelectorAll("[data-pent]").forEach(b=>b.addEventListener("click",()=>{STATE.ui.pnlEnt=b.getAttribute("data-pent");renderControls();renderPnlPage();}));
+  host.querySelectorAll("[data-cent]").forEach(b=>b.addEventListener("click",()=>{STATE.ui.cashEnt=b.getAttribute("data-cent");renderControls();renderCashPage();}));
+  host.querySelectorAll("[data-sent]").forEach(b=>b.addEventListener("click",()=>{STATE.ui.sc.ent=b.getAttribute("data-sent");renderControls();renderScenarios();}));
+  host.querySelectorAll("[data-lyear]").forEach(b=>b.addEventListener("click",()=>{STATE.ui.loanYear=parseInt(b.getAttribute("data-lyear"),10);renderControls();renderLoans();}));}
+function renderCashPage(){const el=document.getElementById("pg-cash");const ent=STATE.ui.cashEnt;let view=STATE.ui.cashView;if(view==="scenarios")view=STATE.ui.cashView="cockpit";
+  if(planOnly()){renderPlanCash(el,ent,view);return;}
+  if(view==="cockpit"){const A=STATE.A[ENT_CASH_TAB[ent]];if(A&&A.closing){renderCashCockpitC2(el,ent);return;}}
+  renderCashPageBase();}
 
 boot();
 window.setYear=setYear;window.STATE=STATE;window.CONFIG=CONFIG;window.fK=fK;window.LOCKED=LOCKED;window.LOANS=LOANS;window.win=win;window.projectPnl=projectPnl;window.detectLastActual=detectLastActual;window.loanStats=loanStats;
