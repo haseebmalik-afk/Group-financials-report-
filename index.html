@@ -38,6 +38,7 @@ header.top{border-bottom:1px solid var(--rule);background:var(--paper);position:
 .pill .dot{width:7px;height:7px;border-radius:50%;background:var(--ochre)}
 .iconbtn{border:1px solid var(--rule);background:transparent;color:var(--ink);width:34px;height:34px;border-radius:999px;cursor:pointer;display:grid;place-items:center;font:inherit}
 .iconbtn:hover{background:var(--paper-2)}
+.zoom{display:inline-flex;gap:4px;margin-right:4px}.zoom .iconbtn{font-size:15px;line-height:1}
 nav.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;border-top:1px solid var(--rule-2)}
 nav.tabs::-webkit-scrollbar{display:none}
 nav.tabs button{appearance:none;border:0;background:transparent;color:var(--ink-3);font:inherit;font-weight:500;font-size:13px;padding:12px 14px 11px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;letter-spacing:.01em}
@@ -176,6 +177,7 @@ footer{border-top:1px solid var(--rule);padding:18px 0 40px;font-size:11.5px;col
       <span class="pill"><span class="dot"></span>Booked through <b id="laLabel">—</b></span>
       <span class="pill">Baselines locked <b id="lockLabel">—</b></span>
       <span class="pill">Fetched <b id="lastfetch">—</b></span>
+      <span class="zoom" id="zoom"><button class="iconbtn" id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button><button class="iconbtn" id="zoom-reset" title="Reset zoom" style="width:auto;padding:0 10px;font-size:11px;font-weight:600">100%</button><button class="iconbtn" id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button></span>
       <button class="iconbtn" id="theme" title="Toggle theme" aria-label="Toggle theme">◐</button>
     </div>
     <nav class="tabs groups" id="groups">
@@ -1071,6 +1073,9 @@ function renderControls(){const la=CONFIG.LAST_ACTUAL.pnl;const p=STATE.period;c
   host.querySelectorAll("[data-cent]").forEach(b=>b.addEventListener("click",()=>{STATE.ui.cashEnt=b.getAttribute("data-cent");renderControls();renderCashPage();}));
   host.querySelectorAll("[data-lyear]").forEach(b=>b.addEventListener("click",()=>{STATE.ui.loanYear=parseInt(b.getAttribute("data-lyear"),10);renderControls();renderLoans();}));}
 function renderFlags(){const la=CONFIG.LAST_ACTUAL.pnl;const f=[];if(!planOnly())f.push(`<span class="flag"><b>B</b> Booked through ${MONTHS_S[la]} ${STATE.year} · read from the sheet's Updated row</span>`);f.push(`<span class="flag"><b>F</b> Cash forecast months = Finance's sheet · P&amp;L forecast months = run-rate projection</span>`);f.push(`<span class="flag"><b>L</b> Loans from ${esc(LOANS.source)}</span>`);if(STATE.year===2027)f.push(`<span class="flag"><b>P</b> 2027 opening cash = provisional Dec-2026 close</span>`);document.getElementById("flags").innerHTML=f.join("");}
+function initZoom(){let z=1;try{z=parseFloat(localStorage.getItem("itcan-zoom"))||1;}catch(e){}const main=document.querySelector("main");const lab=document.getElementById("zoom-reset");
+  const apply=()=>{z=Math.min(1.5,Math.max(.6,Math.round(z*20)/20));main.style.zoom=z;lab.textContent=Math.round(z*100)+"%";try{localStorage.setItem("itcan-zoom",String(z));}catch(e){}};
+  document.getElementById("zoom-out").addEventListener("click",()=>{z-=.1;apply();});document.getElementById("zoom-in").addEventListener("click",()=>{z+=.1;apply();});lab.addEventListener("click",()=>{z=1;apply();});apply();}
 function initCurrency(){try{const c=localStorage.getItem("itcan-cur");if(c==="USD"||c==="AED")STATE.cur=c;}catch(e){}}
 function initTheme(){let t="light";try{t=localStorage.getItem("itcan-theme")||"light";}catch(e){}document.documentElement.setAttribute("data-theme",t);
   document.getElementById("theme").addEventListener("click",()=>{t=t==="dark"?"light":"dark";document.documentElement.setAttribute("data-theme",t);try{localStorage.setItem("itcan-theme",t);}catch(e){}rerenderAll();});}
@@ -1079,7 +1084,7 @@ function initNav(){const btns=[...document.querySelectorAll("#groups button")];
   function go(id){if(!document.getElementById("pg-"+id))id="key";STATE.page=id;document.querySelectorAll(".page").forEach(p=>p.classList.remove("on"));document.getElementById("pg-"+id).classList.add("on");btns.forEach(b=>b.classList.toggle("active",b.getAttribute("data-page")===id));renderSubtabs();renderControls();try{window.scrollTo({top:0});}catch(e){}}
   btns.forEach(b=>b.addEventListener("click",()=>{try{history.replaceState(null,"","#"+b.getAttribute("data-page"));}catch(err){}go(b.getAttribute("data-page"));}));go((location.hash||"#key").replace("#",""));}
 async function boot(){
-  STATE.page=(location.hash||"#key").replace("#","");initTheme();
+  STATE.page=(location.hash||"#key").replace("#","");initTheme();initZoom();
   const keys=Object.keys(CONFIG.TABS);document.getElementById("loadmsg").textContent="Loading…";
   await Promise.all(keys.map(fetchTab));
   STATE.laSource={};[["pnl","pnl_group"],["cash","cf_group"]].forEach(([kind,key])=>{const h=STATE.health[key];const det=h&&h.raw?detectLastActual(h.raw):null;if(det){CONFIG.LAST_ACTUAL[kind]=det.idx;STATE.laSource[kind]=det.how+" in "+(h.label);}else STATE.laSource[kind]="CONFIG.LAST_ACTUAL (no Updated row found)";});
