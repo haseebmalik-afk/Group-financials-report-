@@ -145,8 +145,8 @@ details.xp[open]>summary{border-bottom:1px solid var(--rule)}
 .gantt .lane:last-child{border:0}
 .gantt .gbar{position:relative;height:22px;background:var(--paper-2);border-radius:3px}
 .gantt .gbar i{position:absolute;top:0;bottom:0;background:var(--ink);border-radius:3px 0 0 3px}
-.gantt .gbar b{position:absolute;top:0;bottom:0;background:var(--ink-4);border-radius:0 3px 3px 0}
-.gantt .gbar span{position:absolute;top:3px;font-size:11px;color:var(--paper);font-weight:600;white-space:nowrap}
+.gantt .gbar b{position:absolute;top:0;bottom:0;background:var(--ink-3);border-radius:0 3px 3px 0}
+.gantt .gbar span{position:absolute;top:3px;font-size:11px;color:#fff;font-weight:600;white-space:nowrap;background:var(--ink);padding:0 6px 0 0;border-radius:0 3px 3px 0;line-height:16px}
 .gantt .gbar em{position:absolute;top:-7px;bottom:-7px;width:2px;background:var(--ochre)}
 
 /* tooltip */
@@ -157,7 +157,6 @@ svg .hit{fill:transparent;cursor:crosshair}svg .hit:hover{fill:rgba(0,0,0,.06)}
 svg rect[data-tip]:hover,svg polygon[data-tip]:hover{opacity:.82}
 /* gantt extras */
 .gantt .gbar em::after{content:"today";position:absolute;top:-14px;left:4px;font:600 10px Inter;color:var(--ochre);letter-spacing:.06em;text-transform:uppercase;font-style:normal}
-.gantt .gbar span.out{color:var(--ink-2)}
 .gantt .lane .why{font-size:11.5px;color:var(--ink-3);margin-top:3px;white-space:normal;line-height:1.35}
 /* interactive tables */
 table.t.ix tbody tr[data-r]{cursor:pointer}
@@ -1461,13 +1460,13 @@ function renderLoans(){
   const lanes=active.slice().sort((a,b)=>a.start<b.start?-1:1).map(f=>{const bal=balanceAt(f,today);const rep=f.principal-bal;const paidN=f.schedule.filter(s=>s.d<=today).length;const l=px(f.start),r=px(f.end);const w=r-l;const repW=w*(rep/f.principal);const inside=repW>7;
     const tipA=`${f.name}\nrepaid  ${moneyPlain(rep)}  (${paidN} of ${f.schedule.length} instalments)\nremaining  ${moneyPlain(bal)}\n${fmtD(f.start)} → ${fmtD(f.end)}`;
     return`<div class="lane" data-l="${f.id}"><div><b>${esc(f.name)}</b><div class="sm">${esc(f.lender)} · ${esc(f.kind)} · ${fK(f.principal)} · ${moneyPlain(f.emi)}/mo · ${f.rate!=null?pct(f.rate,f.rate<0.2?2:1):"—"}</div>${f.note?`<div class="why">${esc(f.note)}</div>`:""}</div>
-      <div class="gbar"><i style="left:${l.toFixed(2)}%;width:${repW.toFixed(2)}%" data-tip="${esc(tipA)}"></i><b style="left:${(l+repW).toFixed(2)}%;width:${(w-repW).toFixed(2)}%" data-tip="${esc(tipA)}"></b><span class="${inside?"":"out"}" style="left:calc(${(inside?l:r).toFixed(2)}% + 8px)">${fK(rep)} repaid · ${paidN}/${f.schedule.length}</span><em style="left:${todayPx.toFixed(2)}%"></em></div>
+      <div class="gbar"><i style="left:${l.toFixed(2)}%;width:${repW.toFixed(2)}%" data-tip="${esc(tipA)}"></i><b style="left:${(l+repW).toFixed(2)}%;width:${(w-repW).toFixed(2)}%" data-tip="${esc(tipA)}"></b><span style="left:calc(${l.toFixed(2)}% + 8px)">${fK(rep)} ${w>14?"repaid ":""}· ${paidN}/${f.schedule.length}</span><em style="left:${todayPx.toFixed(2)}%"></em></div>
       <div class="sm" style="text-align:right"><b style="color:var(--ink)">${fK(bal)}</b> left · ends ${fmtD(f.end).replace(/ (\d{4})$/,"-$1").replace(/^\d+ /,"")}</div></div>`;}).join("");
   const sched=active.map(f=>`<details class="xp"><summary><span>${esc(f.name)}<span class="eb">${f.schedule.length} instalments · ${f.rateNote?esc(f.rateNote):""}${f.feeNote?" · fees: "+esc(f.feeNote):""}</span></span></summary><div class="twrap" style="max-height:320px"><table class="t dense"><thead><tr><th style="min-width:40px">#</th><th class="l">Date</th><th>Instalment</th><th>Interest</th><th>Principal</th><th>Outstanding</th></tr></thead><tbody>${f.schedule.map((s,i)=>`<tr class="${s.d<=today?"":"dim"}"><td style="min-width:40px">${i+1}</td><td class="l">${fmtD(s.d)}${s.d<=today?"":' <span class="tag n">due</span>'}</td><td>${moneyPlain(s.pay)}</td><td>${moneyPlain(s.int)}</td><td>${moneyPlain(s.prin)}</td><td>${moneyPlain(s.bal)}</td></tr>`).join("")}</tbody></table></div></details>`).join("");
   const lenders=[...new Set(active.map(f=>f.lender))];
   el.innerHTML=pagehead(`Company loans · ITCAN FZ LLC · as at ${fmtD(today)} · schedules from Loan schedule.xlsx · ${curLabel()}${STATE.cur==="USD"?" at "+CONFIG.USD_AED:""}`,"Company Loans",lead)+
     stripHTML([["Outstanding today",bigM(S.outstandingNow),"",`${S.activeNow} facilities`],["Next 30 days",bigM(next30.amt),"",`${next30.n} instalments due`],[`Due in ${year}`,bigM(S.serviceYear),"",`${fK(S.principalYear)} principal · ${fK(S.interestYear)} interest`],[`Ending in ${year}`,String(S.ending.length),"",S.ending.length?S.ending.map(f=>f.lender).join(" · "):"none"],["All-in cost · active",pct(allIn/allP,1),"","interest + fees ÷ principal over the life"]])+
-    `<div class="cd gantt"><p class="eb">Every facility on one time axis · black = principal repaid so far · grey = still to pay · red line = today (${fmtD(today)}) · hover a bar for the numbers</p>
+    `<div class="cd gantt"><p class="eb">Every facility on one time axis · black = principal repaid so far · grey = still to pay (label sits at the start of every bar) · red line = today (${fmtD(today)}) · hover a bar for the numbers</p>
       <div class="yr"><div></div><div class="scale">${yrs.map(y=>`<span style="left:${((y*12-t0)/span*100).toFixed(2)}%">${y}</span>`).join("")}</div><div></div></div>${lanes}</div>
     <div class="sec">`+
     mrow(`Debt service · ${year}`,bigM(S.serviceYear),`<div class="d flat">${money(S.serviceYear/12)} a month on average</div>`,`Instalments due each month: principal in black, interest in red. This is the loan-repayment line the cashflow has to carry.`,
