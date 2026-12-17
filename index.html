@@ -1484,8 +1484,14 @@ function renderPeriodBar(){
   bindPills(host,"pidx",v=>{STATE.period.idx=parseInt(v,10);rerenderAll();});}
 function initTheme(){const b=document.getElementById("themebtn");let t="light";try{t=localStorage.getItem("itcan-theme")||"light";}catch(e){}const apply=()=>{document.documentElement.setAttribute("data-theme",t);if(b)b.textContent=t==="dark"?"☀ Light":"☾ Dark";if(typeof Chart!=="undefined")Chart.defaults.color=cssVar("--muted");};apply();
   if(b)b.addEventListener("click",()=>{t=t==="dark"?"light":"dark";try{localStorage.setItem("itcan-theme",t);}catch(e){}apply();rerenderAll();});}
-function initZoom(){const main=document.querySelector(".main");let z=1;try{z=parseFloat(localStorage.getItem("itcan-zoom")||"1")||1;}catch(e){}const lbl=document.getElementById("zoom-reset");const apply=()=>{main.style.zoom=z;if(lbl)lbl.textContent=Math.round(z*100)+"%";try{localStorage.setItem("itcan-zoom",String(z));}catch(e){}};apply();
-  const on=(id,f)=>{const b=document.getElementById(id);if(b)b.addEventListener("click",()=>{z=f(z);apply();});};on("zoom-in",v=>Math.min(1.6,+(v+0.1).toFixed(2)));on("zoom-out",v=>Math.max(0.6,+(v-0.1).toFixed(2)));on("zoom-reset",()=>1);}
+/* zoom: CSS zoom scales the page, so canvases must be rasterised at (screen DPR × zoom) or they blur — set before any chart is built, re-render on change */
+function chartDPR(){const z=STATE.zoom||1;return Math.min(4,(window.devicePixelRatio||1)*z);}
+function applyChartDPR(){if(typeof Chart==="undefined")return;Chart.defaults.devicePixelRatio=chartDPR();}
+function initZoom(){const main=document.querySelector(".main");let z=1;try{z=parseFloat(localStorage.getItem("itcan-zoom")||"1")||1;}catch(e){}const lbl=document.getElementById("zoom-reset");
+  const apply=(rerender)=>{STATE.zoom=z;main.style.zoom=z;if(lbl)lbl.textContent=Math.round(z*100)+"%";try{localStorage.setItem("itcan-zoom",String(z));}catch(e){}applyChartDPR();if(rerender)rerenderAll();};apply(false);
+  const on=(id,f)=>{const b=document.getElementById(id);if(b)b.addEventListener("click",()=>{z=f(z);apply(true);});};on("zoom-in",v=>Math.min(1.6,+(v+0.1).toFixed(2)));on("zoom-out",v=>Math.max(0.6,+(v-0.1).toFixed(2)));on("zoom-reset",()=>1);
+  /* moving the window to a monitor with a different pixel density: re-rasterise */
+  const watch=()=>{const q=matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);q.addEventListener("change",()=>{apply(true);watch();},{once:true});};try{watch();}catch(e){}}
 function initNav(){const links=[...document.querySelectorAll(".nav a")];
   function go(hash){const id=(hash||"#key").replace("#","");document.querySelectorAll(".page").forEach(p=>p.classList.remove("on"));const pg=document.getElementById("pg-"+id);(pg||document.getElementById("pg-key")).classList.add("on");STATE.page=pg?id:"key";
     links.forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+STATE.page));try{window.scrollTo({top:0});}catch(e){}}
