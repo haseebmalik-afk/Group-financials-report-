@@ -1,0 +1,8 @@
+{
+ "note": "AI prediction snapshots. One entry per entity per month, written at the monthly close (WD6) and never recomputed. rev/net in AED. basedOn = the last closed month the prediction used.",
+ "entries": [
+  {"ent":"group","year":2026,"month":11,"madeOn":"2026-12-18","basedOn":"Nov 2026 close","rev":913621,"net":-698774},
+  {"ent":"moon","year":2026,"month":11,"madeOn":"2026-12-18","basedOn":"Nov 2026 close","rev":704743,"net":-413713},
+  {"ent":"cpx","year":2026,"month":11,"madeOn":"2026-12-18","basedOn":"Nov 2026 close","rev":208878,"net":-285061}
+ ]
+}
