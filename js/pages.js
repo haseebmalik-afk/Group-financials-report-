@@ -7,7 +7,7 @@ var LOCKED_BY_YEAR={};  /* summary-shape locks for the P&L pages */
 var R=null;             /* ENGINE.build result */
 var CHECKS=null;        /* ENGINE.runChecks result */
 var FIXTURE=/[?&]fixture=1/.test(location.search);
-var VERSION="v6.2 · 22 Dec 2026";
+var VERSION="v6.3 · 22 Dec 2026";
 
 CONFIG.TABS={
   pnl_group:{base:"pnl",gid:"2082897314",label:"P&L · Live (Group)"},
@@ -35,7 +35,7 @@ function runningMargin(ent){ent=ent||"group";const la=CONFIG.LAST_ACTUAL.pnl;con
 /* ================================================================ ENGINE wiring */
 function paidInForce(){const p=DATA.config.paid;const t=STATE.ui.tryPaid;return t==null?{pct:p.on?p.pct:1,on:p.on,saved:true}:{pct:t.on?t.pct:1,on:t.on,saved:false};}
 function buildEngine(){
-  const cfg=JSON.parse(JSON.stringify(DATA.config));cfg.paid={pct:cfg.paid.pct,on:false}; /* Paid % switch is parked until 2026 is locked; plans run at 100% */
+  const cfg=JSON.parse(JSON.stringify(DATA.config));const t=STATE.ui.tryPaid;cfg.paid={pct:t?t.pct:cfg.paid.pct,on:t?t.on:true}; /* toggle on the 2027 cash plan; default on at the saved % */
   R=ENGINE.build({tabs:{cf_group:STATE.tabs.cf_group,cf_cpx:STATE.tabs.cf_cpx,cf_moon:STATE.tabs.cf_moon},lc:CONFIG.LAST_ACTUAL.cash,lock27:DATA.lock27,config:cfg});
   CHECKS=ENGINE.runChecks(R,{config:cfg,lockCheck:DATA.lockCheck||{pass:false,detail:"lock hash not computed"},method2026:true});
   return R;}
@@ -56,16 +56,20 @@ function tiles2026(ent){
     ${kpiTile("December 2026 · sheet forecast",money(m.decClose),'<span class="chip n">2026 live sheet</span>',"","closing balance Finance expects at year end","The December column of the 2026 live cash sheet. Becomes the actual when December is closed, and the 2027 opening.")}
   </div><div class="csub" style="margin:-6px 0 14px">2026 method · burn and runway on actuals only · 2027 shows plans only until 2026 is locked</div></div>`;}
 
-/* ---- 2027 plan tiles: no metrics, only the plan ---- */
-function planTiles(ent){
+/* ---- 2027 plan tiles ---- */
+function plan27(ent){const E=R.entities[ent];const dec=E.months.findIndex(x=>x.y===2026&&x.m===11);return ENGINE.metrics(E,dec);}
+function planTiles(ent,withSwitch){
   const L27=LOCKED_BY_YEAR[2027];const Rr=L27.pnl.realistic[ent],T=L27.pnl.target[ent];const E=R.entities[ent];const P=E.months.filter(x=>x.y===2027);
-  const open=P.length?P[0].opening:null,end=P.length?P[P.length-1].close:null;let lo=null,loL="";P.forEach(x=>{if(lo==null||x.close<lo){lo=x.close;loL=x.label;}});
+  const open=P.length?P[0].opening:null,end=P.length?P[P.length-1].close:null;const m=plan27(ent);const pct=Math.round(R.paid*100);
+  const rw=m.runway==null?`<span class="pos">12+ mo</span>`:`<span class="${m.runway<=3?"neg":""}">${m.runway} mo</span>`;
+  const needTile=(label,k)=>{const mm=plan27(k);return kpiTile(label,mm.fundingNeeded>0?`<span class="neg">${money(mm.fundingNeeded)}</span>`:'<span class="pos">None</span>',mm.fundingNeeded>0?`<span class="chip n">low ${fK(mm.minClose)} in ${mm.minLabel}</span> <span class="chip n">floor ${fK(mm.floor)}</span>`:`<span class="chip n">stays above floor ${fK(mm.floor)}</span>`,"","to keep "+entLabel(k)+" above its floor through 2027",`Floor minus the lowest closing balance in the 2027 plan, at the Paid % in force. Floors: Group 1.5M · ITCAN 1.0M · Moontech 0.5M.`);};
   return`<div class="col12"><div class="ktiles">
     ${kpiTile("Revenue 2027 · plan",money(sum(Rr.sales)),`<span class="chip p">Target ${fK(sum(T.sales))}</span>`,"","Realistic / Target, locked 21 Dec 2026 (v2.2)")}
     ${kpiTile("Net result 2027 · plan",`<span class="${signCls(sum(Rr.net))}">${money(sum(Rr.net))}</span>`,`<span class="chip p">Target ${fK(sum(T.net))}</span>`,"","Realistic / Target")}
     ${kpiTile("Cash · 1 Jan 2027 opening",money(open),'<span class="chip n">December 2026 closing on the 2026 live sheet</span>',"","replaced by the actual when December closes")}
-    ${kpiTile("Cash · plan",`<span class="${signCls(end)}">${money(end)}</span>`,`<span class="chip ${lo<0?"r":"n"}">lowest ${fK(lo)} in ${loL}</span>`,"","closing balance Dec 2027 · Realistic cash plan from that opening")}
-  </div><div class="csub" style="margin:-6px 0 14px">2027 plan only · runway, burn and funding metrics for 2027 start when 2026 is locked</div></div>`;}
+    ${kpiTile("Runway · 2027 plan",rw,m.runway==null?`<span class="chip g">above zero through Dec-27 · year-end ${fK(end)}</span>`:`<span class="chip r">below zero in ${m.zeroLabel}</span>`,"","months from 1 Jan 2027 until cash goes below zero · RP settlement "+(R.paid<1?pct+"%":"off (100%)"),"Counted month by month along the 2027 cash plan from the 1 January opening. Changes with the RP settlement toggle.")}
+    ${ent==="moon"?needTile("Raise needed · Moontech","moon"):ent==="cpx"?needTile("Loan needed · ITCAN","cpx"):needTile("Raise needed · Moontech","moon")+needTile("Loan needed · ITCAN","cpx")}
+  </div><div class="csub" style="margin:-6px 0 14px">2027 plan · RP settlement ${R.paid<1?pct+"% on":"off, 100% paid"} · Group = ITCAN + Moontech</div></div>`;}
 
 /* ================================================================ OVERVIEW */
 function renderKeyPage(){
@@ -117,26 +121,34 @@ function renderKeyPage(){
   if(net)mkChart("ch-k5",{type:"line",data:{labels:MONTHS_S,datasets:[{label:"Actual (cum.)",data:cumFill(net.actual.map((v,i)=>i<=la?v:0)).map((v,i)=>i<=la?v:null),borderColor:cssVar("--brand"),borderWidth:2.2,pointRadius:0,tension:.25},{label:"Realistic",data:cumFill(Rr.net),borderColor:cssVar("--faint"),borderWidth:2,pointRadius:0,tension:.25},{label:"Target",data:cumFill(T.net),borderColor:cssVar("--target"),borderDash:[5,4],borderWidth:2,pointRadius:0,tension:.25}]},options:baseOpts({scales:{y:{beginAtZero:false}}}),plugins:[zeroLinePlugin()]});}
 
 /* ================================================================ CASH */
+function rpSwitchHTML(){const p=DATA.config.paid;const t=STATE.ui.tryPaid;const on=t?t.on:true,pct=Math.round((t?t.pct:p.pct)*100);
+  return`<div class="pillrow" style="margin-bottom:14px;gap:12px;flex-wrap:wrap"><span class="switch"><span class="st">RP settlement</span> <label><input type="checkbox" id="paidOn" ${on?"checked":""}> on</label> <input type="number" id="paidPct" min="0" max="100" step="1" value="${pct}">% <span class="asof">default ${Math.round(p.pct*100)}% · 2026 rate</span></span>
+  <span class="asof">On: ITCAN pays this % of last month’s share to Moontech and keeps the rest (the unpaid part adds to the balance owed). Off: 100% paid. Changes the 2027 plan, runway and the raise / loan needed. View only; the default stays ${Math.round(p.pct*100)}%.</span></div>`;}
+function bindRp(root){const on=root.querySelector("#paidOn"),pc=root.querySelector("#paidPct");const apply=()=>{STATE.ui.tryPaid={on:on.checked,pct:Math.max(0,Math.min(100,Number(pc.value)||0))/100};buildEngine();rerenderAll();};if(on)on.addEventListener("change",apply);if(pc)pc.addEventListener("change",apply);}
 function cashTable(ent,year){
   const E=R.entities[ent];const Mo=E.months.filter(x=>x.y===year);const a=Mo.filter(x=>x.isActual).length-1;
   const th=Mo.map((x,i)=>`<th class="${i<=a?"mo-a-c":"mo-f-c"}">${x.label}</th>`).join("");
   const row=(label,get,cls)=>`<tr class="${cls||""}"><td>${label}</td>${Mo.map((x,i)=>{const v=get(x,i);return`<td class="tnum ${i<=a?"act":"fct"} ${v!=null&&v<0?"unf":""}">${moneyPlain(v)}</td>`;}).join("")}<td class="tnum">${moneyPlain(label==="Opening balance"?(Mo[0]?Mo[0].opening:null):label==="Closing balance"?(Mo[Mo.length-1]?Mo[Mo.length-1].close:null):Mo.reduce((s,x,i)=>s+(get(x,i)||0),0))}</td></tr>`;
-  const rows=[row("Opening balance",x=>x.opening),row("Total inflows",x=>x.inflow),row("Total outflows",x=>x.outflow==null?null:-Math.abs(x.outflow)),row("VC money in",x=>x.vc||null),row("Loan drawdowns",x=>x.loansIn||null),row("Loan instalments",x=>x.loanRepay?-Math.abs(x.loanRepay):null),row("Net cash",x=>x.netRaw,"subtot"),row("Closing balance",x=>x.close,"sum")].join("");
+  const y27=year===2027&&ent!=="group";
+  const rows=[row("Opening balance",x=>x.opening),row("Total inflows",x=>x.inflow),row("Total outflows",x=>x.outflow==null?null:-Math.abs(x.outflow)),
+    y27?row(ent==="cpx"?"of which share paid to Moontech (plan, 100%)":"of which share received from ITCAN (plan, 100%)",x=>ent==="cpx"?-x.transfer:x.transfer):"",
+    year===2027?row("RP settlement adjustment",x=>x.paidAdj||null):"",
+    row("VC money in",x=>x.vc||null),row("Loan drawdowns",x=>x.loansIn||null),row("Loan instalments",x=>x.loanRepay?-Math.abs(x.loanRepay):null),row(year===2027?"Net cash · after RP settlement":"Net cash",x=>year===2027?x.net:x.netRaw,"subtot"),row("Closing balance",x=>x.close,"sum")].join("");
   return`<div class="twrap cfwrap"><table class="cf"><thead><tr><th>Line</th>${th}<th>FY</th></tr></thead><tbody>${rows}</tbody></table></div>
-  <div class="csub">${year===2026?"Shaded = actual (closed) months; December = the sheet's own forecast until closed.":"Realistic cash plan (lock v2.2) from the December 2026 closing on the 2026 live sheet. Group = ITCAN + Moontech, intercompany lines removed."}</div>`;}
+  <div class="csub">${year===2026?"Shaded = actual (closed) months; December = the sheet's own forecast until closed.":"Realistic cash plan (lock v2.2) from the December 2026 closing on the 2026 live sheet, with the RP settlement toggle applied. Group = ITCAN + Moontech, intercompany lines removed."}</div>`;}
 function renderCashPage(){
   const el=document.getElementById("pg-cash");const ent=STATE.ui.cashEnt||"group";const EN=entLabel(ent);
   if(!R||!CHECKS){el.innerHTML=blocked("engine not built");return;}
   const E=R.entities[ent];const Y=STATE.year;const Mo=E.months.filter(x=>x.y===Y);const a=Mo.filter(x=>x.isActual).length-1;
   const fail=!CHECKS.all;
-  el.innerHTML=barRow([seg("Company",ENTS,ent,"cent")])+`
+  el.innerHTML=barRow([seg("Company",ENTS,ent,"cent")])+(Y===2027?rpSwitchHTML():"")+`
   <div class="hrow"><div><h1>Cashflow · ${EN}${Y===2027?" · 2027 plan":""}</h1><div class="psub">${Y===2026?"2026 live cash sheet · actuals to "+(Mo[a]?Mo[a].label:"—")+", then the sheet's forecast":"Realistic cash plan, locked 21 Dec 2026 (v2.2) · opening = December 2026 closing on the 2026 live sheet"}</div></div></div>
   <div class="grid">
     ${fail?`<div class="col12">${blocked(CHECKS.checks.filter(c=>!c.pass).map(c=>c.name).join(", "))}</div>`:(Y===2026?tiles2026(ent):planTiles(ent))}
     <div class="card col12 p0"><div class="chd"><div class="eyebrow">${Y===2026?"Cash 2026":"Cash plan 2027"}</div><div class="ctitle">${EN} · month by month</div></div>${cashTable(ent,Y)}</div>
     <div class="card p0 col12"><div class="chd"><div class="eyebrow">Closing balance</div><div class="ctitle">${Y===2026?"Actual, then the sheet's forecast":"Realistic plan"}</div></div><div class="chartbox short"><canvas id="ch-cash"></canvas></div></div>
   </div>`;
-  bindPills(el,"cent",v=>{STATE.ui.cashEnt=v;renderCashPage();});
+  bindPills(el,"cent",v=>{STATE.ui.cashEnt=v;renderCashPage();});if(Y===2027)bindRp(el);
   const lab=Mo.map(x=>x.label);
   mkChart("ch-cash",{type:"line",data:{labels:lab,datasets:Y===2026?[{label:"Actual",data:Mo.map((x,i)=>i<=a?x.close:null),borderColor:cssVar("--blue"),borderWidth:2.4,pointRadius:2.5,tension:.25},{label:"Sheet forecast",data:Mo.map((x,i)=>i>=a?x.close:null),borderColor:cssVar("--ink"),borderWidth:2.2,borderDash:[6,4],pointRadius:2,tension:.25}]:[{label:"Realistic plan",data:Mo.map(x=>x.close),borderColor:cssVar("--ink"),borderWidth:2.2,borderDash:[6,4],pointRadius:2,tension:.25}]},options:baseOpts({scales:{y:{beginAtZero:false}}}),plugins:[zeroLinePlugin()]});}
 
