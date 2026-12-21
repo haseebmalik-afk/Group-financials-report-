@@ -58,7 +58,7 @@ function build(ctx){
   ents.group=groupFromParts(ents.cpx,ents.moon);
   /* sheet/lock group rows kept beside the sum for the "Group = sum" check */
   ents.group.sheet=buildEntity(ctx,"group",paid,[]);
-  Object.keys(ents).forEach(ent=>{const E=ents[ent];E.floor=cfg.floors[ent==="cpx"?"itcan":ent==="moon"?"moontech":"group"];E.label=ENT[ent].label;E.metrics=metrics(E,E.asOfIdx);E.metricsPrev=metrics(E,E.asOfIdx-1);});
+  Object.keys(ents).forEach(ent=>{const E=ents[ent];E.floor=cfg.floors[ent==="cpx"?"itcan":ent==="moon"?"moontech":"group"];E.label=ENT[ent].label;E.metrics=metrics(E,E.asOfIdx);E.metricsPrev=metrics(E,E.asOfIdx-1);E.m2026=metrics2026(E);});
   out.entities=ents;
   out.balanceOwed=balanceOwed(ctx,ents,paid);
   return out;}
@@ -70,9 +70,9 @@ function buildEntity(ctx,ent,paid,warnings){
   const need=["net","closing","opening"];need.forEach(k=>{if(tab&&!get26(k))warnings.push(`${ENT[ent].label} 2026: line "${LINES[k][ent][0]}" not found`);if(L27&&!get27(k))warnings.push(`${ENT[ent].label} 2027: line "${LINES[k][ent][1]}" not found`);});
   const months=[];
   const push=(y,m,src,i,isActual)=>{const net=src.net?src.net[i]:null;const close=src.closing?src.closing[i]:null;const vc=src.vc?src.vc[i]||0:0;const tr=src.transfer?src.transfer[i]||0:0;
-    months.push({y,m,label:MONTHS_S[m]+"-"+String(y).slice(2),isActual,typed:!!src.typed,netRaw:net==null?0:net,vc,transfer:tr,sheetClose:close,inflow:src.inflow?src.inflow[i]:null,outflow:src.outflow?src.outflow[i]:null,loanRepay:src.loanRepay?src.loanRepay[i]||0:0,slaIn:src.slaIn?src.slaIn[i]||0:0,slaOut:src.slaOut?src.slaOut[i]||0:0,rpSettle:src.rpSettle?src.rpSettle[i]||0:0});};
-  const S26=tab?{typed:true,net:get26("net"),closing:get26("closing"),opening:get26("opening"),vc:get26("vc"),transfer:get26("transfer"),inflow:get26("inflow"),outflow:get26("outflow"),loanRepay:get26("loanRepay"),slaIn:get26("slaIn"),slaOut:get26("slaOut"),rpSettle:get26("rpSettle")}:null;
-  const S27=(W27||L27)?{typed:false,net:get27("net"),closing:get27("closing"),opening:get27("opening"),vc:get27("vc"),transfer:get27("transfer"),inflow:get27("inflow"),outflow:get27("outflow"),loanRepay:get27("loanRepay"),slaIn:get27("slaIn"),slaOut:get27("slaOut"),rpSettle:get27("rpSettle")}:null;
+    months.push({y,m,label:MONTHS_S[m]+"-"+String(y).slice(2),isActual,typed:!!src.typed,netRaw:net==null?0:net,vc,transfer:tr,sheetClose:close,inflow:src.inflow?src.inflow[i]:null,outflow:src.outflow?src.outflow[i]:null,loanRepay:src.loanRepay?src.loanRepay[i]||0:0,loansIn:src.loansIn?src.loansIn[i]||0:0,slaIn:src.slaIn?src.slaIn[i]||0:0,slaOut:src.slaOut?src.slaOut[i]||0:0,rpSettle:src.rpSettle?src.rpSettle[i]||0:0});};
+  const S26=tab?{typed:true,net:get26("net"),closing:get26("closing"),opening:get26("opening"),vc:get26("vc"),loansIn:get26("loansIn"),transfer:get26("transfer"),inflow:get26("inflow"),outflow:get26("outflow"),loanRepay:get26("loanRepay"),slaIn:get26("slaIn"),slaOut:get26("slaOut"),rpSettle:get26("rpSettle")}:null;
+  const S27=(W27||L27)?{typed:false,net:get27("net"),closing:get27("closing"),opening:get27("opening"),vc:get27("vc"),loansIn:get27("loansIn"),transfer:get27("transfer"),inflow:get27("inflow"),outflow:get27("outflow"),loanRepay:get27("loanRepay"),slaIn:get27("slaIn"),slaOut:get27("slaOut"),rpSettle:get27("rpSettle")}:null;
   if(S26)for(let m=0;m<12;m++)push(2026,m,S26,m,m<=lc);
   if(S27)for(let m=0;m<12;m++)push(2027,m,S27,m,m<=lc27);
   /* Paid %: every open month of the plan year; ITCAN keeps (1-paid) of the transfer, Moontech receives less.
@@ -88,7 +88,7 @@ function buildEntity(ctx,ent,paid,warnings){
 
 function groupFromParts(A,B){
   const months=A.months.map((x,i)=>{const y=B.months[i]||{};const add=k=>(x[k]||0)+(y[k]||0);
-    return{y:x.y,m:x.m,label:x.label,isActual:x.isActual&&!!y.isActual,netRaw:add("netRaw"),vc:add("vc"),transfer:0,paidAdj:add("paidAdj"),net:add("net"),
+    return{y:x.y,m:x.m,label:x.label,isActual:x.isActual&&!!y.isActual,netRaw:add("netRaw"),vc:add("vc"),loansIn:add("loansIn"),transfer:0,paidAdj:add("paidAdj"),net:add("net"),
       sheetClose:(x.sheetClose==null||y.sheetClose==null)?null:x.sheetClose+y.sheetClose,inflow:(x.inflow==null||y.inflow==null)?null:x.inflow+y.inflow-((x.slaIn||0)+(y.transfer||0)+(y.rpSettle||0)),outflow:(x.outflow==null||y.outflow==null)?null:x.outflow+y.outflow-((x.transfer||0)+(y.slaOut||0)+(x.rpSettle||0)),loanRepay:add("loanRepay"),close:x.close+y.close,opening:x.opening+y.opening};});
   return{ent:"group",months,asOfIdx:Math.min(A.asOfIdx,B.asOfIdx),source:{y2026:A.source.y2026,y2027:A.source.y2027,lc:A.source.lc,lc27:A.source.lc27,note:"Group = ITCAN + Moontech, intercompany lines removed"}};}
 
@@ -103,6 +103,17 @@ function metrics(E,a){
   const need=Math.max(0,floor-Math.min(cash,minClose));
   return{asOfIdx:a,asOfLabel:M[a].label,cash,floor,runway,runwayText:runway==null?(">"+horizon):String(runway),zeroIdx,zeroLabel:zeroIdx==null?null:M[zeroIdx].label,actIdx,actLabel:actIdx==null?null:(actIdx===a?"now":M[actIdx].label),minClose,minIdx,minLabel:M[minIdx].label,fundingNeeded:need,plannedBurn,actualBurn,horizon,horizonLabel:M[M.length-1].label};}
 
+/* 2026 method (in force until 2026 is locked): burn = average net cash of the last 3 closed months without external financing
+   (VC money and loan drawdowns removed; instalments stay). Runway = closing cash ÷ burn; "cash positive" if burn is not negative. */
+function metrics2026(E){
+  const M=E.months.filter(x=>x.y===2026);const a=E.months.slice(0,E.asOfIdx+1).filter(x=>x.y===2026).length-1;if(a<0)return null;
+  const cash=M[a].close;const v=[];for(let i=Math.max(0,a-2);i<=a;i++)v.push(M[i].netRaw-(M[i].vc||0)-(M[i].loansIn||0));
+  const burn=v.length?v.reduce((s,x)=>s+x,0)/v.length:null;const months=MONTHS_S[Math.max(0,a-2)]+"–"+MONTHS_S[a];
+  const runway=(burn!=null&&burn<0)?cash/(-burn):null;
+  const fin=[];for(let i=Math.max(0,a-2);i<=a;i++){if(M[i].vc)fin.push(MONTHS_S[i]+" VC "+Math.round(M[i].vc).toLocaleString());if(M[i].loansIn)fin.push(MONTHS_S[i]+" loan "+Math.round(M[i].loansIn).toLocaleString());}
+  const dec=M[11]?M[11].close:null;
+  return{asOfLabel:M[a].label,cash,burn,burnMonths:months,runway,runwayText:runway==null?"cash positive":(Math.round(runway*10)/10)+" mo",financingRemoved:fin,decClose:dec,floor:E.floor};}
+
 /* balance owed to Moontech: ledger value at its date + unpaid share for every forecast month after it */
 function balanceOwed(ctx,ents,paid){
   const b=ctx.config.balanceOwed||{};const base=Number(b.value||0);const asOf=String(b.asOf||"");const y0=parseInt(asOf.slice(0,4),10)||2026,m0=(parseInt(asOf.slice(5,7),10)||10)-1;
@@ -116,7 +127,7 @@ function runChecks(R,ctx){
   /* 1 continuity */
   let cont=true,det=[];Object.values(E).forEach(e=>{const a=e.metrics,p=e.metricsPrev;if(!a||!p){cont=false;det.push(e.label+": no previous month");return;}
     const pass=(a.runway==null&&p.runway==null)||(a.runway!=null&&p.runway!=null&&p.runway===a.runway+1);if(!pass)cont=false;det.push(`${e.label}: ${p.asOfLabel} ${p.runwayText} → ${a.asOfLabel} ${a.runwayText}`);});
-  ok("Continuity",cont,det.join(" · "),"Runway read one month earlier must be exactly one month longer");
+  ok("Continuity"+(ctx.method2026?" (2027 method, informational)":""),ctx.method2026?true:cont,det.join(" · ")+(ctx.method2026?" · 2026 runway is cash ÷ burn, so this test applies from the 2027 method":""),"Runway read one month earlier must be exactly one month longer");
   /* 2 one January */
   const jan=[];let oneJ=true;["cpx","moon","group"].forEach(k=>{const M=E[k].months;const d=M.find(x=>x.y===2026&&x.m===11),j=M.find(x=>x.y===2027&&x.m===0);if(!d||!j){oneJ=false;jan.push(E[k].label+": missing");return;}const pass=Math.abs(j.opening-d.close)<=2;if(!pass)oneJ=false;jan.push(`${E[k].label}: Dec-26 close ${Math.round(d.close).toLocaleString()} = Jan-27 open ${Math.round(j.opening).toLocaleString()}`);});
   ok("One January",oneJ,jan.join(" · "),"2026 and 2027 are one continuous forecast");
@@ -143,5 +154,5 @@ function runChecks(R,ctx){
   const f=ctx.config.floors;const fp=f&&f.group===1500000&&f.itcan===1000000&&f.moontech===500000;ok("Floors are current",fp,`Group ${f.group} · ITCAN ${f.itcan} · Moontech ${f.moontech}`,"Catches an old config");
   return{all:C.every(c=>c.pass),checks:C};}
 
-root.ENGINE={build,metrics,runChecks,LINES,ENT,MONTHS_S};
+root.ENGINE={build,metrics,metrics2026,runChecks,LINES,ENT,MONTHS_S};
 })(typeof window!=="undefined"?window:globalThis);

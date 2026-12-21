@@ -27,6 +27,7 @@ const f=v=>v==null?"—":Math.round(v).toLocaleString("en-US");
 console.log(`Engine as of ${R.entities.cpx.metrics.asOfLabel} · paid ${Math.round(R.paid*100)}% · floors ${JSON.stringify(R.floors)}`);
 for(const k of ["group","cpx","moon"]){const e=R.entities[k],m=e.metrics,p=e.metricsPrev;
   console.log(`${e.label.padEnd(9)} cash ${f(m.cash).padStart(11)} | runway ${m.runwayText.padStart(3)} (prev ${p?p.runwayText:"—"}) zero ${m.zeroLabel||"—"} | act-by ${m.actLabel||"none"} | need ${f(m.fundingNeeded)} (low ${f(m.minClose)} ${m.minLabel}) | burn plan ${f(m.plannedBurn)} actual ${f(m.actualBurn)}`);}
+for(const k of ["group","cpx","moon"]){const e=R.entities[k],m=e.m2026;console.log(`${e.label.padEnd(9)} 2026 method: cash ${f(m.cash)} | burn ${m.burnMonths} ${f(m.burn)} / mo (removed: ${m.financingRemoved.join(", ")||"none"}) | runway ${m.runwayText} | Dec-26 sheet close ${f(m.decClose)}`);}
 console.log(`Balance owed to Moontech: ${f(R.balanceOwed.base)} at ${R.balanceOwed.asOf} → ${f(R.balanceOwed.end)} at ${R.entities.cpx.months[R.entities.cpx.months.length-1].label}`);
 if(R.warnings.length)console.log("warnings:",R.warnings.join(" | "));
 console.log("");for(const c of C.checks)console.log(`${c.pass?"PASS":"FAIL"}  ${c.name.padEnd(26)} ${c.detail}`);
