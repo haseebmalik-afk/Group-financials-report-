@@ -194,6 +194,10 @@ table.cf td.sum,table.cf tr.sum td{font-weight:700}
 .cfwrap{overflow-x:auto}
 table.txt td,table.txt th{text-align:left;white-space:normal;max-width:none;position:static}table.txt td:first-child,table.txt th:first-child{position:static}table.txt th:last-child,table.txt td:last-child{position:static;box-shadow:none}
 .page-fin #periodbar{display:none}
+.tog{position:relative;display:inline-flex;align-items:center;width:74px;height:28px;border-radius:999px;border:1px solid var(--line);background:var(--grey-bar,#cfd4dc);cursor:pointer;padding:0;font:inherit}
+.tog .knob{position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}
+.tog .tl{position:absolute;right:9px;font-size:10.5px;font-weight:700;color:#fff;letter-spacing:.04em}
+.tog.on{background:var(--green)}.tog.on .knob{left:48px}.tog.on .tl{right:auto;left:9px}
 .sel{display:inline-flex;align-items:center;gap:8px}.sel select{padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:inherit;font:inherit;font-size:12.5px}.cfwrap table th:last-child,.cfwrap table td:last-child{position:static;box-shadow:none}.cfwrap td,.cfwrap th{white-space:nowrap}
 </style>
 </head>

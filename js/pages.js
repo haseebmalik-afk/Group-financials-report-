@@ -7,7 +7,7 @@ var LOCKED_BY_YEAR={};  /* summary-shape locks for the P&L pages */
 var R=null;             /* ENGINE.build result */
 var CHECKS=null;        /* ENGINE.runChecks result */
 var FIXTURE=/[?&]fixture=1/.test(location.search);
-var VERSION="v6.3 · 22 Dec 2026";
+var VERSION="v6.4 · 22 Dec 2026";
 
 CONFIG.TABS={
   pnl_group:{base:"pnl",gid:"2082897314",label:"P&L · Live (Group)"},
@@ -122,9 +122,10 @@ function renderKeyPage(){
 
 /* ================================================================ CASH */
 function rpSwitchHTML(){const p=DATA.config.paid;const t=STATE.ui.tryPaid;const on=t?t.on:true,pct=Math.round((t?t.pct:p.pct)*100);
-  return`<div class="pillrow" style="margin-bottom:14px;gap:12px;flex-wrap:wrap"><span class="switch"><span class="st">RP settlement</span> <label><input type="checkbox" id="paidOn" ${on?"checked":""}> on</label> <input type="number" id="paidPct" min="0" max="100" step="1" value="${pct}">% <span class="asof">default ${Math.round(p.pct*100)}% · 2026 rate</span></span>
-  <span class="asof">On: ITCAN pays this % of last month’s share to Moontech and keeps the rest (the unpaid part adds to the balance owed). Off: 100% paid. Changes the 2027 plan, runway and the raise / loan needed. View only; the default stays ${Math.round(p.pct*100)}%.</span></div>`;}
-function bindRp(root){const on=root.querySelector("#paidOn"),pc=root.querySelector("#paidPct");const apply=()=>{STATE.ui.tryPaid={on:on.checked,pct:Math.max(0,Math.min(100,Number(pc.value)||0))/100};buildEngine();rerenderAll();};if(on)on.addEventListener("change",apply);if(pc)pc.addEventListener("change",apply);}
+  return`<div class="pillrow" style="margin-bottom:14px;gap:12px;flex-wrap:wrap;align-items:center"><span class="lbl">RP settlement</span><button class="tog ${on?"on":""}" id="paidOn" type="button" aria-pressed="${on}"><span class="knob"></span><span class="tl">${on?"ON":"OFF"}</span></button><span class="switch" style="padding:4px 8px"><input type="number" id="paidPct" min="0" max="100" step="1" value="${pct}" ${on?"":"disabled"}>%</span><span class="asof">default ${Math.round(p.pct*100)}% (2026 rate) · ${on?"ITCAN pays "+pct+"% of last month’s share and keeps the rest":"100% paid"} · view only</span></div>`;}
+function bindRp(root){const on=root.querySelector("#paidOn"),pc=root.querySelector("#paidPct");const cur=()=>STATE.ui.tryPaid||{on:true,pct:DATA.config.paid.pct};
+  const apply=(o,pct)=>{STATE.ui.tryPaid={on:o,pct:Math.max(0,Math.min(100,pct))/100};buildEngine();rerenderAll();};
+  if(on)on.addEventListener("click",()=>apply(!cur().on,Math.round(cur().pct*100)));if(pc)pc.addEventListener("change",()=>apply(cur().on,Number(pc.value)||0));}
 function cashTable(ent,year){
   const E=R.entities[ent];const Mo=E.months.filter(x=>x.y===year);const a=Mo.filter(x=>x.isActual).length-1;
   const th=Mo.map((x,i)=>`<th class="${i<=a?"mo-a-c":"mo-f-c"}">${x.label}</th>`).join("");
