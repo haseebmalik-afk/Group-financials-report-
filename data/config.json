@@ -1,0 +1,29 @@
+{
+ "floors": {
+  "group": 1500000,
+  "itcan": 1000000,
+  "moontech": 500000
+ },
+ "paid": {
+  "pct": 0.64,
+  "on": true,
+  "setBy": "Haseeb",
+  "setOn": "2026-12-22",
+  "note": "2026 measured rate paid/due Feb-Nov"
+ },
+ "balanceOwed": {
+  "value": 2769676,
+  "asOf": "2026-10-31",
+  "source": "accountant ledger; replaced by data/intercompany-balance.json from the WD7 task"
+ },
+ "fx_usd_aed": 3.6725,
+ "years": {
+  "2026": {
+   "kind": "live"
+  },
+  "2027": {
+   "kind": "lock",
+   "workingSheet": null
+  }
+ }
+}
