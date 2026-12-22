@@ -7,7 +7,7 @@ var LOCKED_BY_YEAR={};  /* summary-shape locks for the P&L pages */
 var R=null;             /* ENGINE.build result */
 var CHECKS=null;        /* ENGINE.runChecks result */
 var FIXTURE=/[?&]fixture=1/.test(location.search);
-var VERSION="v6.4 · 22 Dec 2026";
+var VERSION="v6.5 · 22 Dec 2026";
 
 CONFIG.TABS={
   pnl_group:{base:"pnl",gid:"2082897314",label:"P&L · Live (Group)"},
@@ -153,6 +153,51 @@ function renderCashPage(){
   const lab=Mo.map(x=>x.label);
   mkChart("ch-cash",{type:"line",data:{labels:lab,datasets:Y===2026?[{label:"Actual",data:Mo.map((x,i)=>i<=a?x.close:null),borderColor:cssVar("--blue"),borderWidth:2.4,pointRadius:2.5,tension:.25},{label:"Sheet forecast",data:Mo.map((x,i)=>i>=a?x.close:null),borderColor:cssVar("--ink"),borderWidth:2.2,borderDash:[6,4],pointRadius:2,tension:.25}]:[{label:"Realistic plan",data:Mo.map(x=>x.close),borderColor:cssVar("--ink"),borderWidth:2.2,borderDash:[6,4],pointRadius:2,tension:.25}]},options:baseOpts({scales:{y:{beginAtZero:false}}}),plugins:[zeroLinePlugin()]});}
 
+/* ================================================================ SCENARIOS (2026 only): what happened, and how each company survived */
+STATE.ui.sc26={noVc:true,noLoan:true,fullRp:true};
+function scenario2026(){
+  const E=R.entities;const lc=CONFIG.LAST_ACTUAL.cash;const o=STATE.ui.sc26;const S=DATA.config.scenario2026;const fx=DATA.config.fx_usd_aed;
+  const Pm=STATE.A.pnl_moon;const inv=Pm&&Pm.moonRev?split(Pm.moonRev,CONFIG.LAST_ACTUAL.pnl).display:null; /* MoonTech- Total, invoiced through ITCAN */
+  const I=E.cpx.months.filter(x=>x.y===2026),Mn=E.moon.months.filter(x=>x.y===2026);
+  const mk=(ent)=>{const M=ent==="cpx"?I:Mn;const rows=[];let bal=M[0].opening,balA=M[0].opening;
+    for(let m=0;m<12;m++){const x=M[m];let adj=0;const bits={};
+      if(ent==="moon"&&o.noVc&&x.vc){adj-=x.vc;bits.vc=-x.vc;}
+      if(ent==="cpx"&&o.noLoan){if(x.loansIn){adj-=x.loansIn;bits.loanIn=-x.loansIn;}const rep=S.loan2026_repayments[m]||0;if(rep){adj+=rep;bits.rep=rep;}}
+      if(o.fullRp&&m>0&&inv&&inv[m-1]!=null){const due=inv[m-1]-(S.roas_usd[m-1]||0)*fx;const paid=I[m].transfer||0;const gap=due-paid;if(ent==="cpx"){adj-=gap;bits.rp=-gap;}else{adj+=gap;bits.rp=gap;}}
+      const net=x.netRaw+adj;bal+=net;balA+=x.netRaw;rows.push({label:x.label,isActual:x.isActual,actualNet:x.netRaw,actualClose:x.close,adj,bits,net,close:bal});}
+    return rows;};
+  const cpx=mk("cpx"),moon=mk("moon");const group=cpx.map((r,i)=>({label:r.label,isActual:r.isActual,actualClose:r.actualClose+moon[i].actualClose,close:r.close+moon[i].close,net:r.net+moon[i].net,adj:r.adj+moon[i].adj,actualNet:r.actualNet+moon[i].actualNet}));
+  const stats=rows=>{let lo=null,loL="",neg=null,below=null;rows.forEach((r,i)=>{if(i>lc)return;if(lo==null||r.close<lo){lo=r.close;loL=r.label;}if(neg==null&&r.close<0)neg=r.label;});return{lo,loL,neg,nov:rows[lc].close,novA:rows[lc].actualClose};};
+  return{cpx,moon,group,st:{cpx:stats(cpx),moon:stats(moon),group:stats(group)},lc,hasInv:!!inv};}
+function renderScenarios(){
+  const el=document.getElementById("pg-sc");if(!R){el.innerHTML=blocked("engine not built");return;}
+  const o=STATE.ui.sc26;const Z=scenario2026();const lc=Z.lc;
+  const tog=(k,label,desc)=>`<span class="pillrow" style="gap:8px;align-items:center;margin:0"><button class="tog ${o[k]?"on":""}" data-sc="${k}" type="button"><span class="knob"></span><span class="tl">${o[k]?"ON":"OFF"}</span></button><span><b>${label}</b><br><span class="asof">${desc}</span></span></span>`;
+  const tile=(k,name)=>{const s=Z.st[k];return kpiTile(name+" · closing "+MONTHS_S[lc],`<span class="${s.nov<0?"neg":""}">${money(s.nov)}</span>`,`<span class="chip n">actual ${fK(s.novA)}</span> ${s.neg?`<span class="chip r">below zero from ${s.neg}</span>`:'<span class="chip g">never below zero</span>'}`,"",`lowest ${fK(s.lo)} in ${s.loL}`);};
+  const vcTot=Z.moon.reduce((s,r)=>s+(r.bits.vc?-r.bits.vc:0),0),loanTot=Z.cpx.reduce((s,r)=>s+(r.bits.loanIn?-r.bits.loanIn:0),0),repTot=Z.cpx.reduce((s,r)=>s+(r.bits.rep||0),0),rpTot=Z.moon.reduce((s,r)=>s+(r.bits.rp||0),0);
+  el.innerHTML=`<div class="hrow"><div><h1>Scenarios · 2026</h1><div class="psub">What happened in 2026, and how each company stayed afloat · actual months Jan–${MONTHS_S[lc]} · switch each support off to see the cash without it</div></div></div>
+  <div class="card col12" style="margin-bottom:16px"><div class="grid" style="grid-template-columns:repeat(3,1fr)">
+    ${tog("noVc","Without VC money (Moontech)",`removes the VC received in 2026: ${o.noVc?money(vcTot):money(Z.moon.reduce((s,r)=>s+(E=>E)(0),0)+Z.moon.reduce((s,r,i)=>s+(R.entities.moon.months[i].vc||0),0))} Jan–${MONTHS_S[lc]}`)}
+    ${tog("noLoan","Without the 2026 loans (ITCAN)",`removes the drawdowns (${money(o.noLoan?loanTot:Z.cpx.reduce((s,r,i)=>s+(R.entities.cpx.months[i].loansIn||0),0))}) and adds back their instalments (${money(o.noLoan?repTot:DATA.config.scenario2026.loan2026_repayments.slice(0,lc+1).reduce((a,b)=>a+b,0))})`)}
+    ${tog("fullRp","100% RP settlement to Moontech",`ITCAN pays the full prior-month share: ${o.fullRp?money(rpTot):"—"} more than it did (Feb–${MONTHS_S[lc]})`)}
+  </div></div>
+  <div class="grid">
+    <div class="col12"><div class="ktiles">${tile("group","Group")}${tile("cpx","ITCAN")}${tile("moon","Moontech")}</div></div>
+    <div class="card p0 col12"><div class="chd"><div class="eyebrow">Closing balance 2026</div><div class="ctitle">Actual (solid) vs this scenario (dashed) · Group, ITCAN, Moontech</div></div><div class="chartbox tall"><canvas id="ch-sc"></canvas></div></div>
+    <div class="card p0 col12"><div class="chd"><div class="eyebrow">Month by month</div><div class="ctitle">Closing balance, actual and scenario</div></div>${scTable(Z)}</div>
+    <div class="card col12"><div class="eyebrow">How to read it</div><div class="md" style="font-size:12.5px;line-height:1.5;margin-top:6px">ITCAN stayed afloat in 2026 on two supports: the loans it raised (CBD in January, FlapKap and Beehive in July) and paying Moontech only part of its share. Moontech stayed afloat on VC money (${money(Z.moon.reduce((s,r,i)=>s+(R.entities.moon.months[i].vc||0),0))} Jan–${MONTHS_S[lc]}). Switch a support off and the dashed line shows the cash without it. The share due is the prior month's MoonTech total on the P&amp;L less ROAS (collected by Moontech directly); the loan instalments added back follow the facilities' schedules.${Z.hasInv?"":" <b>P&amp;L Moontech tab not loaded: the RP settlement switch has no effect.</b>"}</div></div>
+  </div>`;
+  el.querySelectorAll("[data-sc]").forEach(b=>b.addEventListener("click",()=>{const k=b.getAttribute("data-sc");STATE.ui.sc26[k]=!STATE.ui.sc26[k];renderScenarios();}));
+  const lab=Z.group.map(x=>x.label);const ds=[];const add=(name,rows,col)=>{ds.push({label:name+" · actual",data:rows.map((r,i)=>i<=lc?r.actualClose:null),borderColor:col,borderWidth:2.2,pointRadius:2,tension:.25});ds.push({label:name+" · scenario",data:rows.map((r,i)=>i<=lc?r.close:null),borderColor:col,borderWidth:2,borderDash:[6,4],pointRadius:0,tension:.25});};
+  add("Group",Z.group,cssVar("--ink"));add("ITCAN",Z.cpx,cssVar("--blue"));add("Moontech",Z.moon,cssVar("--brand"));
+  mkChart("ch-sc",{type:"line",data:{labels:lab,datasets:ds},options:baseOpts({scales:{y:{beginAtZero:false}}}),plugins:[zeroLinePlugin()]});}
+function scTable(Z){const lc=Z.lc;const th=Z.group.slice(0,lc+1).map(x=>`<th class="mo-a-c">${x.label}</th>`).join("");
+  const row=(label,rows,get,cls)=>`<tr class="${cls||""}"><td>${label}</td>${rows.slice(0,lc+1).map(r=>{const v=get(r);return`<td class="tnum act ${v!=null&&v<0?"unf":""}">${moneyPlain(v)}</td>`;}).join("")}</tr>`;
+  return`<div class="twrap cfwrap"><table class="cf"><thead><tr><th>Line</th>${th}</tr></thead><tbody>
+    <tr class="sect"><td colspan="${lc+2}">ITCAN</td></tr>${row("Actual closing",Z.cpx,r=>r.actualClose)}${row("Scenario adjustment",Z.cpx,r=>r.adj||null)}${row("Scenario closing",Z.cpx,r=>r.close,"sum")}
+    <tr class="sect"><td colspan="${lc+2}">Moontech</td></tr>${row("Actual closing",Z.moon,r=>r.actualClose)}${row("Scenario adjustment",Z.moon,r=>r.adj||null)}${row("Scenario closing",Z.moon,r=>r.close,"sum")}
+    <tr class="sect"><td colspan="${lc+2}">Group</td></tr>${row("Actual closing",Z.group,r=>r.actualClose)}${row("Scenario closing",Z.group,r=>r.close,"sum")}</tbody></table></div>`;}
+
 /* ================================================================ FINANCE CONTROL */
 const TODO=[["Mark December 2026 closed on the 2026 live sheet; the 2027 opening then reads from it","Dec close","Finance"],["Review 2027 opening balance (ITCAN and Moontech) against the bank","Dec close","Haseeb"],["Confirm the December 2.68M transfer from ITCAN to Moontech happened and is in both sheets","Dec close","Finance"],["Q1 raise spend on the working sheet as outflows only: $298k by March in the Q4 mix","Jan 2027","Haseeb"],["Type the January $250k on the working sheet as money received in January","Jan 2027","Haseeb"],["First run of the 7th-working-day intercompany pull: confirm the balance matches QuickBooks","11 Jan 2027","Finance"],["Review 2027 VAT (38k/month in the lock vs 82k/month in Oct–Nov 2026)","Dec close","Finance"],["Utilities: cash 25k/month vs P&L 7k/month, decide which is right","Dec close","Finance"],["Identify the 16k/month other collections","Jan 2027","Finance"],["Review Paid % (default 64%) against actual paid ÷ due for Q1","30 Mar 2027","Haseeb"],["Review opex plans and cash spend for April onwards","30 Mar 2027","Haseeb"],["Advisor contracts: confirm 75k/month","Jan 2027","Haseeb"]];
 function renderFinControl(){
@@ -229,7 +274,7 @@ async function boot(){
   document.getElementById("lastfetch").textContent=new Date().toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});document.getElementById("verLabel").textContent=VERSION;
   const fails=Object.values(STATE.health).filter(h=>!h.ok);if(fails.length){const eb=document.getElementById("errbar");eb.style.display="block";eb.innerHTML=`⚠ ${fails.length} of ${keys.length} tabs didn't load cleanly (${fails.map(f=>esc(f.label)).join("; ")}). See Finance Control.`;}
   buildEngine();
-  STATE.renderers=[["key",renderKeyPage],["cockpit",()=>!planOnly()&&renderPnlCockpit()],["moon",()=>!planOnly()&&renderEntityPnl("pg-pnl-moontech","moon","Moontech P&L")],["cpx",()=>!planOnly()&&renderEntityPnl("pg-pnl-cpx","cpx","ITCAN · CPX/MARS P&L")],["varR",()=>!planOnly()&&renderPnlVarianceBase("pg-var-realistic","realistic")],["varT",()=>!planOnly()&&renderPnlVarianceBase("pg-var-target","target")],["pnl",renderPnlPage],["cash",renderCashPage],["fin",renderFinControl]];
+  STATE.renderers=[["key",renderKeyPage],["cockpit",()=>!planOnly()&&renderPnlCockpit()],["moon",()=>!planOnly()&&renderEntityPnl("pg-pnl-moontech","moon","Moontech P&L")],["cpx",()=>!planOnly()&&renderEntityPnl("pg-pnl-cpx","cpx","ITCAN · CPX/MARS P&L")],["varR",()=>!planOnly()&&renderPnlVarianceBase("pg-var-realistic","realistic")],["varT",()=>!planOnly()&&renderPnlVarianceBase("pg-var-target","target")],["pnl",renderPnlPage],["cash",renderCashPage],["sc",renderScenarios],["fin",renderFinControl]];
   initCurrency();initTheme();initZoom();headerLabels();renderPeriodBar();rerenderAll();initNav();document.getElementById("loader").style.display="none";
   window.R=R;window.CHECKS=CHECKS;window.DATA=DATA;}
 function sel(attr,items,cur,label){return`<label class="sel"><span class="lbl">${label}</span><select data-${attr}>${items.map(it=>`<option value="${it.k}" ${it.k===cur?"selected":""}>${it.label}</option>`).join("")}</select></label>`;}

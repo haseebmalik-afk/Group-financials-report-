@@ -25,5 +25,37 @@
    "kind": "lock",
    "workingSheet": null
   }
+ },
+ "scenario2026": {
+  "note": "Inputs for the 2026 Scenarios page. ROAS = Moontech direct (HeyMoon/ROAS) billings in USD by month from the client sheet; they are collected by Moontech directly, so the share ITCAN owes = prior-month MoonTech total less ROAS. Loan repayments of the 2026 facilities per their schedules (CBD cash loan from Feb; FlapKap and Beehive Aug-Nov).",
+  "roas_usd": [
+   4000,
+   7000,
+   7150,
+   1144,
+   8000,
+   7000,
+   11338,
+   18500,
+   17000,
+   21000,
+   26690,
+   20190
+  ],
+  "loan2026_repayments": [
+   0,
+   39227,
+   39227,
+   39227,
+   39227,
+   39227,
+   39227,
+   227882,
+   227882,
+   227882,
+   227882,
+   227882
+  ],
+  "loan2026_drawdowns_note": "CBD cash 1.23M Jan; FlapKap 0.73M + Beehive 1.0M Jul (read live from the Loans line of the ITCAN tab)"
  }
 }
