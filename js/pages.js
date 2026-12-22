@@ -7,7 +7,7 @@ var LOCKED_BY_YEAR={};  /* summary-shape locks for the P&L pages */
 var R=null;             /* ENGINE.build result */
 var CHECKS=null;        /* ENGINE.runChecks result */
 var FIXTURE=/[?&]fixture=1/.test(location.search);
-var VERSION="v6.5 · 22 Dec 2026";
+var VERSION="v6.6 · 22 Dec 2026";
 
 CONFIG.TABS={
   pnl_group:{base:"pnl",gid:"2082897314",label:"P&L · Live (Group)"},
@@ -154,7 +154,7 @@ function renderCashPage(){
   mkChart("ch-cash",{type:"line",data:{labels:lab,datasets:Y===2026?[{label:"Actual",data:Mo.map((x,i)=>i<=a?x.close:null),borderColor:cssVar("--blue"),borderWidth:2.4,pointRadius:2.5,tension:.25},{label:"Sheet forecast",data:Mo.map((x,i)=>i>=a?x.close:null),borderColor:cssVar("--ink"),borderWidth:2.2,borderDash:[6,4],pointRadius:2,tension:.25}]:[{label:"Realistic plan",data:Mo.map(x=>x.close),borderColor:cssVar("--ink"),borderWidth:2.2,borderDash:[6,4],pointRadius:2,tension:.25}]},options:baseOpts({scales:{y:{beginAtZero:false}}}),plugins:[zeroLinePlugin()]});}
 
 /* ================================================================ SCENARIOS (2026 only): what happened, and how each company survived */
-STATE.ui.sc26={noVc:true,noLoan:true,fullRp:true};
+STATE.ui.sc26={noVc:true,noLoan:true,fullRp:true,hidden:{}};
 function scenario2026(){
   const E=R.entities;const lc=CONFIG.LAST_ACTUAL.cash;const o=STATE.ui.sc26;const S=DATA.config.scenario2026;const fx=DATA.config.fx_usd_aed;
   const Pm=STATE.A.pnl_moon;const inv=Pm&&Pm.moonRev?split(Pm.moonRev,CONFIG.LAST_ACTUAL.pnl).display:null; /* MoonTech- Total, invoiced through ITCAN */
@@ -188,9 +188,11 @@ function renderScenarios(){
     <div class="card col12"><div class="eyebrow">How to read it</div><div class="md" style="font-size:12.5px;line-height:1.5;margin-top:6px">ITCAN stayed afloat in 2026 on two supports: the loans it raised (CBD in January, FlapKap and Beehive in July) and paying Moontech only part of its share. Moontech stayed afloat on VC money (${money(Z.moon.reduce((s,r,i)=>s+(R.entities.moon.months[i].vc||0),0))} Jan–${MONTHS_S[lc]}). Switch a support off and the dashed line shows the cash without it. The share due is the prior month's MoonTech total on the P&amp;L less ROAS (collected by Moontech directly); the loan instalments added back follow the facilities' schedules.${Z.hasInv?"":" <b>P&amp;L Moontech tab not loaded: the RP settlement switch has no effect.</b>"}</div></div>
   </div>`;
   el.querySelectorAll("[data-sc]").forEach(b=>b.addEventListener("click",()=>{const k=b.getAttribute("data-sc");STATE.ui.sc26[k]=!STATE.ui.sc26[k];renderScenarios();}));
-  const lab=Z.group.map(x=>x.label);const ds=[];const add=(name,rows,col)=>{ds.push({label:name+" · actual",data:rows.map((r,i)=>i<=lc?r.actualClose:null),borderColor:col,borderWidth:2.2,pointRadius:2,tension:.25});ds.push({label:name+" · scenario",data:rows.map((r,i)=>i<=lc?r.close:null),borderColor:col,borderWidth:2,borderDash:[6,4],pointRadius:0,tension:.25});};
+  const lab=Z.group.map(x=>x.label);const ds=[];const H=STATE.ui.sc26.hidden;const add=(name,rows,col)=>{const a=name+" · actual",b=name+" · scenario";ds.push({label:a,hidden:!!H[a],data:rows.map((r,i)=>i<=lc?r.actualClose:null),borderColor:col,borderWidth:2.2,pointRadius:2,tension:.25});ds.push({label:b,hidden:!!H[b],data:rows.map((r,i)=>i<=lc?r.close:null),borderColor:col,borderWidth:2,borderDash:[6,4],pointRadius:0,tension:.25});};
   add("Group",Z.group,cssVar("--ink"));add("ITCAN",Z.cpx,cssVar("--blue"));add("Moontech",Z.moon,cssVar("--brand"));
-  mkChart("ch-sc",{type:"line",data:{labels:lab,datasets:ds},options:baseOpts({scales:{y:{beginAtZero:false}}}),plugins:[zeroLinePlugin()]});}
+  /* legend clicks are remembered, so flipping a switch keeps the lines you chose */
+  const opts=baseOpts({scales:{y:{beginAtZero:false}}});opts.plugins=opts.plugins||{};opts.plugins.legend=Object.assign({},opts.plugins.legend||{},{onClick:(e,item,legend)=>{const c=legend.chart;const i=item.datasetIndex;const vis=c.isDatasetVisible(i);c.setDatasetVisibility(i,!vis);STATE.ui.sc26.hidden[c.data.datasets[i].label]=vis;c.update();}});
+  mkChart("ch-sc",{type:"line",data:{labels:lab,datasets:ds},options:opts,plugins:[zeroLinePlugin()]});}
 function scTable(Z){const lc=Z.lc;const th=Z.group.slice(0,lc+1).map(x=>`<th class="mo-a-c">${x.label}</th>`).join("");
   const row=(label,rows,get,cls)=>`<tr class="${cls||""}"><td>${label}</td>${rows.slice(0,lc+1).map(r=>{const v=get(r);return`<td class="tnum act ${v!=null&&v<0?"unf":""}">${moneyPlain(v)}</td>`;}).join("")}</tr>`;
   return`<div class="twrap cfwrap"><table class="cf"><thead><tr><th>Line</th>${th}</tr></thead><tbody>
