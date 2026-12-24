@@ -12,6 +12,8 @@ const ctx={console,window:null,document:{getElementById:()=>null,querySelector:(
 ctx.window=ctx;ctx.globalThis=ctx;vm.createContext(ctx);
 for(const f of ["js/core.js","js/engine.js"])vm.runInContext(fs.readFileSync(path.join(ROOT,f),"utf8"),ctx,{filename:f});
 
+/* every script must at least parse */
+for(const f of fs.readdirSync(path.join(ROOT,"js"))){try{new vm.Script(fs.readFileSync(path.join(ROOT,"js",f),"utf8"),{filename:f});}catch(e){console.error("SYNTAX ERROR in js/"+f+": "+e.message);process.exit(1);}}
 const read=f=>JSON.parse(fs.readFileSync(path.join(ROOT,f),"utf8"));
 const config=read("data/config.json"),lock27=read("data/lock_2027.json");
 const tabs={};for(const k of ["cf_group","cf_cpx","cf_moon"]){const p=path.join(FIX,k+".csv");if(!fs.existsSync(p)){console.error("missing fixture",p);process.exit(2);}tabs[k]=ctx.parseFinTab(ctx.parseCSV(fs.readFileSync(p,"utf8")));}

@@ -141,3 +141,4 @@ function insightsVC(active,received,headline,committedYear,allocTot,freeFunds,ne
   out.push(ins(rec>=headline?"good":"neutral",`$${Math.round(rec).toLocaleString()} of $${Math.round(headline).toLocaleString()} raised has landed`,rec>=headline?"Every active ticket is in the bank.":`${active.length-received.length} ticket(s) still outstanding.`));
   out.push(ins("neutral",`$${Math.round(deployedPlan).toLocaleString()} deployed against the usage plan`,`$${Math.round(committedYear).toLocaleString()} committed through end 2026; $${Math.round(nextQPlan).toLocaleString()} planned for ${nextQ}.`));
   out.push(ins(freeFunds>0?"good":"neutral",`$${Math.round(freeFunds).toLocaleString()} free funds`,freeFunds>0?`Raised but not yet deployed per the deployment status column.`:`The whole raise has been deployed.`));
+  return out;}
