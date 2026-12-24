@@ -137,3 +137,7 @@ function renderLoans(){
   mkChart("ch-l1",{type:"bar",data:{labels:MONTHS_S,datasets:[{label:"Principal",data:S.monthly.map(m=>m.prin),backgroundColor:cssVar("--brand"),stack:"s",borderRadius:2},{label:"Interest",data:S.monthly.map(m=>m.int),backgroundColor:cssVar("--target"),stack:"s",borderRadius:2}]},options:baseOpts({scales:{x:{stacked:true},y:{stacked:true}}})});
   mkChart("ch-l2",{type:"bar",data:{labels:MONTHS_S,datasets:lenders.map(l=>({label:l,data:S.monthly.map(m=>active.reduce((s,f,i)=>s+(f.lender===l?m.bal[i]:0),0)),backgroundColor:lcol(l),stack:"b",borderRadius:2}))},options:baseOpts({scales:{x:{stacked:true},y:{stacked:true}}})});}
 
+function insightsVC(active,received,headline,committedYear,allocTot,freeFunds,nextQ,nextQPlan,deployedPlan){const out=[];const rec=tidy(received.reduce((s,v)=>s+(v.amount||0),0));
+  out.push(ins(rec>=headline?"good":"neutral",`$${Math.round(rec).toLocaleString()} of $${Math.round(headline).toLocaleString()} raised has landed`,rec>=headline?"Every active ticket is in the bank.":`${active.length-received.length} ticket(s) still outstanding.`));
+  out.push(ins("neutral",`$${Math.round(deployedPlan).toLocaleString()} deployed against the usage plan`,`$${Math.round(committedYear).toLocaleString()} committed through end 2026; $${Math.round(nextQPlan).toLocaleString()} planned for ${nextQ}.`));
+  out.push(ins(freeFunds>0?"good":"neutral",`$${Math.round(freeFunds).toLocaleString()} free funds`,freeFunds>0?`Raised but not yet deployed per the deployment status column.`:`The whole raise has been deployed.`));
