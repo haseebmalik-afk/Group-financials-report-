@@ -7,7 +7,7 @@ var LOCKED_BY_YEAR={};  /* summary-shape locks for the P&L pages */
 var R=null;             /* ENGINE.build result */
 var CHECKS=null;        /* ENGINE.runChecks result */
 var FIXTURE=/[?&]fixture=1/.test(location.search);
-var VERSION="v6.6 · 22 Dec 2026";
+var VERSION="v6.7 · 24 Dec 2026";
 
 CONFIG.TABS={
   pnl_group:{base:"pnl",gid:"2082897314",label:"P&L · Live (Group)"},
@@ -15,7 +15,9 @@ CONFIG.TABS={
   pnl_moon:{base:"pnl",gid:"1487839714",label:"P&L · Live Moontech"},
   cf_group:{base:"cash",gid:"1922464043",label:"Cashflow · (Group) Live"},
   cf_moon:{base:"cash",gid:"888714563",label:"Cashflow · Moontech Live"},
-  cf_cpx:{base:"cash",gid:"1796161324",label:"Cashflow · (ITCAN+CPX) Live"}};
+  cf_cpx:{base:"cash",gid:"1796161324",label:"Cashflow · (ITCAN+CPX) Live"},
+  cf_invest:{base:"cash",gid:"1232387704",label:"Cashflow · Investment Summary",plain:true}};
+CONFIG.USD_AED=3.6725;CONFIG.NEXT_Q="Q1 2027";var LOANS=null;STATE.ui.loanYear=2026;
 CONFIG.YEARS={2026:{live:true},2027:{live:false}};
 STATE.year=2026;STATE.data={};STATE.page="key";STATE.ui.keyEnt="group";STATE.ui.cashEnt="group";STATE.ui.tryPaid=null;STATE.ui.cashWin="ahead";
 if(FIXTURE){tabURL=function(key){return"test/fixtures/"+key+".csv";};}
@@ -266,7 +268,7 @@ async function boot(){
   const lm=document.getElementById("loadmsg");lm.textContent="Loading data…";
   try{
     const [config,lock26,lock27,lock27s,loans,ai]=await Promise.all([getJSON("data/config.json"),getJSON("data/lock_2026.json"),getJSON("data/lock_2027.json"),getJSON("data/lock_2027_summary.json"),getJSON("data/loans.json"),getJSON("data/ai.json").catch(()=>({entities:{}}))]);
-    DATA={config,lock26,lock27,lock27s,loans,ai};
+    DATA={config,lock26,lock27,lock27s,loans,ai};LOANS=loans;window.LOANS=loans;
     try{const raw=await (await fetch("data/lock_2027.json",{cache:"no-store"})).arrayBuffer();const want=(await (await fetch("data/lock_2027.sha256",{cache:"no-store"})).text()).trim().split(/\s+/)[0];const got=await sha256(raw);DATA.lockCheck={pass:got===want,detail:got===want?"data/lock_2027.json matches the relock hash":"data/lock_2027.json differs from the relock hash ("+String(got).slice(0,8)+" vs "+String(want).slice(0,8)+")"};}catch(e){DATA.lockCheck={pass:false,detail:"lock hash could not be checked: "+e.message};}
     lock26.source=lock26.source||{};LOCKED_BY_YEAR={2026:lock26,2027:lock27s};LOCKED=lock26;window.LOCKED=LOCKED;
   }catch(e){lm.textContent="Data failed to load: "+e.message;console.error(e);return;}
@@ -276,7 +278,7 @@ async function boot(){
   document.getElementById("lastfetch").textContent=new Date().toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});document.getElementById("verLabel").textContent=VERSION;
   const fails=Object.values(STATE.health).filter(h=>!h.ok);if(fails.length){const eb=document.getElementById("errbar");eb.style.display="block";eb.innerHTML=`⚠ ${fails.length} of ${keys.length} tabs didn't load cleanly (${fails.map(f=>esc(f.label)).join("; ")}). See Finance Control.`;}
   buildEngine();
-  STATE.renderers=[["key",renderKeyPage],["cockpit",()=>!planOnly()&&renderPnlCockpit()],["moon",()=>!planOnly()&&renderEntityPnl("pg-pnl-moontech","moon","Moontech P&L")],["cpx",()=>!planOnly()&&renderEntityPnl("pg-pnl-cpx","cpx","ITCAN · CPX/MARS P&L")],["varR",()=>!planOnly()&&renderPnlVarianceBase("pg-var-realistic","realistic")],["varT",()=>!planOnly()&&renderPnlVarianceBase("pg-var-target","target")],["pnl",renderPnlPage],["cash",renderCashPage],["sc",renderScenarios],["fin",renderFinControl]];
+  STATE.renderers=[["key",renderKeyPage],["cockpit",()=>!planOnly()&&renderPnlCockpit()],["moon",()=>!planOnly()&&renderEntityPnl("pg-pnl-moontech","moon","Moontech P&L")],["cpx",()=>!planOnly()&&renderEntityPnl("pg-pnl-cpx","cpx","ITCAN · CPX/MARS P&L")],["varR",()=>!planOnly()&&renderPnlVarianceBase("pg-var-realistic","realistic")],["varT",()=>!planOnly()&&renderPnlVarianceBase("pg-var-target","target")],["pnl",renderPnlPage],["cash",renderCashPage],["sc",renderScenarios],["vc",()=>{try{renderVC();}catch(e){document.getElementById("pg-vc").innerHTML=missingNote("VC Investment","cf_invest");console.error(e);}}],["loans",()=>{STATE.ui.loanYear=STATE.year;renderLoans();}],["fin",renderFinControl]];
   initCurrency();initTheme();initZoom();headerLabels();renderPeriodBar();rerenderAll();initNav();document.getElementById("loader").style.display="none";
   window.R=R;window.CHECKS=CHECKS;window.DATA=DATA;}
 function sel(attr,items,cur,label){return`<label class="sel"><span class="lbl">${label}</span><select data-${attr}>${items.map(it=>`<option value="${it.k}" ${it.k===cur?"selected":""}>${it.label}</option>`).join("")}</select></label>`;}

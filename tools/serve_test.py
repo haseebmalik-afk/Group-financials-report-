@@ -12,7 +12,7 @@ try:
         errs=[];pg.on("console",lambda m: errs.append(m.text) if m.type=="error" else None);pg.on("pageerror",lambda e: errs.append("PAGEERROR "+str(e)))
         pg.goto("http://127.0.0.1:8765/index.html?fixture=1",wait_until="networkidle");pg.wait_for_timeout(1500)
         os.makedirs(f"{R}/test/shots",exist_ok=True)
-        for h in ["key","pnl","cash","sc","fin"]:
+        for h in ["key","pnl","cash","sc","vc","loans","fin"]:
             pg.evaluate(f"document.querySelector('.nav a[href=\"#{h}\"]').click()");pg.wait_for_timeout(600)
             pg.screenshot(path=f"{R}/test/shots/{h}.png",full_page=True)
         print("console errors:",errs)
